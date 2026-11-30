@@ -1,0 +1,28 @@
+// 保留实验5的答疑行为，供同题对照。模型、调用参数与修订版统一。
+const { search } = require('../src/services/ragService');
+const { buildMessages } = require('../src/services/promptService');
+const { chatComplete } = require('../src/models/llmClient');
+const qa = require('../src/config/qa');
+
+async function runBaseline(question) {
+  const retrieval = search(question, qa.retrieval.limit, qa.retrieval.threshold);
+  const messages = buildMessages({ question, chunks: retrieval.chunks, version: 'v2' });
+  const stages = { retrieval: retrieval.scored, sentIds: retrieval.chunks.map((c) => c.id), promptChars: messages[0].content.length };
+  try {
+    const result = await chatComplete({ ...qa, messages });
+    let parsed;
+    try { parsed = JSON.parse(result.content); } catch { /* 基线沿用原文降级 */ }
+    const answer = typeof parsed?.answer === 'string' ? parsed.answer : result.content;
+    const refs = Array.isArray(parsed?.refs) ? parsed.refs : [];
+    const insufficient = !retrieval.matched || /资料不足/.test(answer);
+    const status = insufficient ? 'no_evidence' : parsed?.need_more ? 'clarify' : 'answered';
+    return {
+      answer, refs, status, usage: result.usage, calls: 1, model: result.model,
+      trace: { ...stages, stage: 'complete', issue: parsed ? null : 'raw_fallback', raw: result.content },
+    };
+  } catch (err) {
+    return { status: 'model_error', refs: [], usage: null, calls: 1, trace: { ...stages, stage: 'model', issue: err.status || 'network' } };
+  }
+}
+
+module.exports = { runBaseline };

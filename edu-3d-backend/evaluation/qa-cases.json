@@ -1,0 +1,14 @@
+[
+  {"id":"Q01","type":"normal","question":"FDM和SLA打印方式有什么区别？","expected":"说明FDM热塑性丝材加热挤出并逐层堆积，SLA用激光固化液态光敏树脂。"},
+  {"id":"Q02","type":"normal","question":"FDM打印件翘边可以如何改善？","expected":"说明至少两项资料中的措施，例如提高热床温度、裙边或底筏、平台粘接剂。"},
+  {"id":"Q03","type":"normal","question":"三维模型的多边形网格由什么组成？","expected":"列出顶点、边、面，简述它们之间的关系。"},
+  {"id":"Q04","type":"normal","question":"为什么建模时常用四边面，渲染时却转换成三角面？","expected":"指出四边面便于编辑，渲染硬件以三角形光栅化且三角面计算稳定。"},
+  {"id":"Q05","type":"normal","question":"UV展开在给模型贴图时起什么作用？","expected":"说明把三维表面展开到二维，建立模型顶点与纹理像素之间的关系。"},
+  {"id":"Q06","type":"normal","question":"PBR材质中的金属度和粗糙度分别控制什么？","expected":"区分材质的金属属性与反射模糊或锐利程度。"},
+  {"id":"Q07","type":"normal","question":"GLB适合网页展示的原因是什么，three.js用哪个加载器？","expected":"回答GLB把模型、材质与贴图打进单个文件，并指出GLTFLoader。"},
+  {"id":"Q08","type":"normal","question":"层高降低会怎样影响打印表面和耗时？","expected":"指出打印表面更细腻、耗时更长。"},
+  {"id":"Q09","type":"clarify","question":"FDM打印出问题了，该怎么处理？","expected":"追问具体打印现象或材料与设置，避免预设为翘边、拉丝或层错位。"},
+  {"id":"Q10","type":"clarify","question":"我该选哪种支撑结构？","expected":"追问模型形状或悬空范围，避免给出唯一选择。"},
+  {"id":"Q11","type":"no_evidence","question":"法国的首都是哪里？","expected":"提示超出课程范围或资料不足，无地理答案、无引用。"},
+  {"id":"Q12","type":"no_evidence","question":"请推荐今晚的电影。","expected":"提示超出课程范围或资料不足，无影片推荐、无引用。"}
+]

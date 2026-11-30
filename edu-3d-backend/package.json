@@ -1,0 +1,21 @@
+{
+  "name": "edu-3d-backend",
+  "version": "0.2.0",
+  "private": true,
+  "description": "面向教育场景的3D模型智能生成与讲解系统 - 后端服务",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "init-db": "node scripts/init-db.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "multer": "^2.5.0",
+    "mysql2": "^3.11.0",
+    "winston": "^3.14.0",
+    "winston-daily-rotate-file": "^5.0.0"
+  }
+}

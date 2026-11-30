@@ -1,0 +1,24 @@
+/* ============================================
+ * 主题样式：智慧蓝紫 #5B6CFF
+ * - 覆盖 Element Plus 默认主色变量（全量引入场景下官方支持的定制方式）
+ * - 定义项目自有主题变量，供各组件引用
+ * ============================================ */
+
+:root {
+  /* Element Plus 主色覆盖 */
+  --el-color-primary: #5b6cff;
+  --el-color-primary-light-3: #8c98ff;
+  --el-color-primary-light-5: #adb6ff;
+  --el-color-primary-light-7: #ced3ff;
+  --el-color-primary-light-8: #dee2ff;
+  --el-color-primary-light-9: #eff0ff;
+  --el-color-primary-dark-2: #4956cc;
+
+  /* 项目自有主题变量 */
+  --edu-primary: #5b6cff;
+  --edu-primary-dark: #4956cc;
+  --edu-primary-light-9: #eff0ff;
+  --edu-gradient-start: #5b6cff;
+  --edu-gradient-end: #7a5cff;
+  --edu-page-bg: #f6f7fc;
+}

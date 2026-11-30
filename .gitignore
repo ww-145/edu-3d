@@ -1,0 +1,10 @@
+node_modules/
+dist/
+logs/
+results/
+edu-3d-backend/storage/models/
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
