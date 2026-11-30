@@ -23,10 +23,11 @@ function listSourceFiles() {
 
 // 解析 Markdown：# 文件标题；“##”章节标题；其余非空行合并为章节段落
 // 以“>”开头的元数据行（来源、权限、隐私说明）不参与正文切分
-function parseMarkdown(text) {
+function parseMarkdown(text, fallbackTitle) {
   const lines = text.split(/\r?\n/);
   const sections = [];
-  let current = null;
+  let current = fallbackTitle ? { title: fallbackTitle, paragraphs: [] } : null;
+  if (current) sections.push(current);
   let docTitle = '';
   for (const raw of lines) {
     const line = raw.trim();
@@ -74,9 +75,8 @@ function splitText(text) {
 // 切分单个来源文件，返回带元数据的片段数组（id 由上层全局编号）
 // 相邻短章节按长度合并打包，保证片段落在 200~400 字符区间；
 // 文件末尾不足 200 字符的片段并入前一片段。
-function chunkFile(filename) {
-  const text = fs.readFileSync(path.join(KNOWLEDGE_DIR, filename), 'utf8');
-  const { sections } = parseMarkdown(text);
+function chunkText(text, filename, fallbackTitle) {
+  const { sections } = parseMarkdown(text, fallbackTitle);
   const chunks = [];
   let cur = null;
   const flush = () => {
@@ -109,9 +109,12 @@ function chunkFile(filename) {
   return chunks;
 }
 
+function chunkFile(filename) {
+  return chunkText(fs.readFileSync(path.join(KNOWLEDGE_DIR, filename), 'utf8'), filename);
+}
+
 // 加载全部知识库并切分，按文件顺序全局编号 K1、K2、...
-function loadChunks() {
-  const files = listSourceFiles();
+function loadChunks(files = listSourceFiles()) {
   const all = [];
   let seq = 0;
   for (const file of files) {
@@ -131,5 +134,6 @@ module.exports = {
   parseMarkdown,
   splitText,
   chunkFile,
+  chunkText,
   loadChunks,
 };

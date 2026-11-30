@@ -1,7 +1,7 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { performance } = require('node:perf_hooks');
-const { runBaseline } = require('./qa-baseline');
+const { runBaseline, searchExperiment7 } = require('./qa-baseline');
 const qa = require('../src/config/qa');
 const cases = require('./qa-cases.json');
 
@@ -23,7 +23,7 @@ async function main() {
     }) + '\n');
     for (const test of cases) {
       const start = performance.now();
-      const { context, ...result } = await run(test.question, { diagnostic: true });
+      const { context, ...result } = await run(test.question, { diagnostic: true, retrieve: searchExperiment7 });
       const row = { ...test, elapsedMs: Math.round(performance.now() - start), ...result };
       await file.appendFile(JSON.stringify(row) + '\n');
       console.log(`${row.id} ${row.status} ${row.elapsedMs}ms calls=${row.calls} tokens=${row.usage?.total_tokens ?? '-'}`);

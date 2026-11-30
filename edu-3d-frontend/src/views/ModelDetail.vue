@@ -81,6 +81,12 @@
           </div>
         </div>
       </div>
+      <ModelExplanation
+        v-if="!loading"
+        :key="`${model.model_id}:${activeAnnotation?.anno_id || ''}`"
+        :model-id="model.model_id"
+        :annotation="activeAnnotation"
+      />
     </template>
   </div>
 </template>
@@ -92,6 +98,7 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import { getModelById, auditModel, uploadModelFile } from '../api/model';
 import { subjectLabel, auditInfo } from '../utils/constants';
 import ModelViewer from '../components/ModelViewer.vue';
+import ModelExplanation from '../components/ModelExplanation.vue';
 import { useUserStore } from '../stores/user';
 
 const route = useRoute();
@@ -142,7 +149,7 @@ async function load() {
 }
 
 function onAnnotationClick(anno) {
-  activeAnnotation.value = anno;
+  activeAnnotation.value = activeAnnotation.value?.anno_id === anno.anno_id ? null : anno;
 }
 
 // 上传/切换模型文件：校验格式与大小后提交，成功后刷新详情重新加载模型

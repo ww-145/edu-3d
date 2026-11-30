@@ -25,6 +25,7 @@ async function chatComplete({
   maxTokens = 1024,
   timeoutMs = config.deepseek.timeoutMs,
   thinking,
+  signal,
 } = {}) {
   const apiKey = requireApiKey();
   const controller = new AbortController();
@@ -44,10 +45,12 @@ async function chatComplete({
         stream: false,
         ...(thinking && { thinking: { type: thinking } }),
       }),
-      signal: controller.signal,
+      signal: signal ? AbortSignal.any([signal, controller.signal]) : controller.signal,
     });
 
     const json = await res.json().catch(() => ({}));
+    signal?.throwIfAborted();
+    controller.signal.throwIfAborted();
     if (!res.ok) {
       const err = new Error(
         json.error?.message || `DeepSeek API 调用失败 (HTTP ${res.status})`
@@ -62,9 +65,11 @@ async function chatComplete({
       content: json.choices?.[0]?.message?.content ?? '',
       role: json.choices?.[0]?.message?.role ?? 'assistant',
       finishReason: json.choices?.[0]?.finish_reason ?? null,
+      refused: Boolean(json.choices?.[0]?.message?.refusal),
       usage: json.usage ?? null,
     };
   } catch (err) {
+    signal?.throwIfAborted();
     // 超时（AbortError）转换为可读错误
     if (err.name === 'AbortError') {
       const e = new Error(`DeepSeek API 调用超时（超过 ${timeoutMs}ms）`);

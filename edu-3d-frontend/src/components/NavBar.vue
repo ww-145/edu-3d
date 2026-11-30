@@ -15,6 +15,9 @@
           手动创建
         </router-link>
         <router-link to="/qa" class="nav-link" :class="{ active: isActive('/qa') }">课后答疑</router-link>
+        <router-link v-if="userStore.isTeacher" to="/knowledge" class="nav-link" :class="{ active: isActive('/knowledge') }">
+          课程资料
+        </router-link>
       </nav>
       <div class="user-info">
         <el-tag size="small" type="info">{{ userStore.isTeacher ? '教师端' : '学生端' }}</el-tag>

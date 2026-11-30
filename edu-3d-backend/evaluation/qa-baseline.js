@@ -1,11 +1,17 @@
 // 保留实验5的答疑行为，供同题对照。模型、调用参数与修订版统一。
 const { search } = require('../src/services/ragService');
+const { loadChunks } = require('../src/services/knowledgeService');
 const { buildMessages } = require('../src/services/promptService');
 const { chatComplete } = require('../src/models/llmClient');
 const qa = require('../src/config/qa');
 
+function searchExperiment7(question) {
+  const chunks = loadChunks(['3d-modeling-basics.md', '3d-printing-basics.md', 'render-and-light.md']);
+  return search(question, qa.retrieval.limit, qa.retrieval.threshold, chunks);
+}
+
 async function runBaseline(question) {
-  const retrieval = search(question, qa.retrieval.limit, qa.retrieval.threshold);
+  const retrieval = searchExperiment7(question);
   const messages = buildMessages({ question, chunks: retrieval.chunks, version: 'v2' });
   const stages = { retrieval: retrieval.scored, sentIds: retrieval.chunks.map((c) => c.id), promptChars: messages[0].content.length };
   try {
@@ -25,4 +31,4 @@ async function runBaseline(question) {
   }
 }
 
-module.exports = { runBaseline };
+module.exports = { runBaseline, searchExperiment7 };

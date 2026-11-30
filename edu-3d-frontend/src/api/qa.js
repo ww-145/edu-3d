@@ -3,6 +3,35 @@ import request from './request';
 // 课后答疑接口（实验5：LLM + RAG 问答）
 
 // 提问：后端检索知识库并调用 DeepSeek 回答（耗时可能较长）
-export function askQuestion(question) {
-  return request.post('/qa/ask', { question }, { timeout: 35000 });
+const tasks = '/qa/tasks';
+
+export function startQaTask(question, requestKey) {
+  return request.post(tasks, { question, requestKey });
+}
+
+export function listQaTasks() {
+  return request.get(tasks);
+}
+
+export function readQaTask(id) {
+  return request.get(`${tasks}/${encodeURIComponent(id)}`, { silent: true });
+}
+
+export function cancelQaTask(id) {
+  return request.post(`${tasks}/${encodeURIComponent(id)}/cancel`);
+}
+
+export function saveQaNote(id, note) {
+  return request.put(`${tasks}/${encodeURIComponent(id)}/note`, { note });
+}
+
+export function deleteQaTask(id) {
+  return request.delete(`${tasks}/${encodeURIComponent(id)}`);
+}
+
+export function requestExplanation(modelId, annotationId, signal) {
+  return request.post(`/models/${encodeURIComponent(modelId)}/explanation`, { annotationId }, {
+    timeout: 60000,
+    signal,
+  });
 }

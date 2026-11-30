@@ -11,7 +11,7 @@ const request = axios.create({
 request.interceptors.response.use(
   (response) => response.data,
   (error) => {
-    if (error.config?.silent) return Promise.reject(error);
+    if (error.config?.silent || axios.isCancel(error)) return Promise.reject(error);
     if (error.code === 'ECONNABORTED' || !error.response) {
       ElMessage.error('网络连接失败，请检查网络');
     } else if (error.response) {

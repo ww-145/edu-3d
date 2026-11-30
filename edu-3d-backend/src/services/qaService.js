@@ -25,18 +25,28 @@ function parseAnswer(raw, chunks) {
     return { issue: 'invalid_refs' };
   }
   const sources = ids.map((id) => {
-    const { title, source, text } = available.get(id);
-    return { id, title, source, text };
+    const { title, source, text, documentTitle } = available.get(id);
+    return { id, title, source, text, ...(documentTitle && { documentTitle }) };
   });
   return { status: item.status, answer: item.answer.trim(), refs: ids, sources };
 }
 
-async function answerQuestion(question, { diagnostic = false, complete = chatComplete } = {}) {
+async function answerQuestion(question, {
+  diagnostic = false,
+  complete = chatComplete,
+  retrieve = search,
+  version = qa.promptVersion,
+  signal,
+  emptyAnswer = '课程资料中没有找到足够的依据。你可以补充具体主题、现象或模型名称，再试一次。',
+} = {}) {
   const start = performance.now();
-  const retrieval = search(question, qa.retrieval.limit, qa.retrieval.threshold);
+  signal?.throwIfAborted();
+  const retrieval = await retrieve(question, qa.retrieval.limit, qa.retrieval.threshold);
+  signal?.throwIfAborted();
   const trace = {
     id: randomUUID(),
-    version: qa.promptVersion,
+    version,
+    retrievalMode: retrieval.mode || 'keyword',
     stage: 'retrieval',
     issue: null,
     sentIds: retrieval.chunks.map((chunk) => chunk.id),
@@ -50,6 +60,7 @@ async function answerQuestion(question, { diagnostic = false, complete = chatCom
   const finish = (result) => ({
     question,
     matched: retrieval.matched,
+    retrievalMode: trace.retrievalMode,
     retrievalReason: retrieval.reason,
     scoredChunks: retrieval.scored,
     refs: [],
@@ -69,11 +80,11 @@ async function answerQuestion(question, { diagnostic = false, complete = chatCom
     trace.issue = 'below_threshold';
     return finish({
       status: 'no_evidence',
-      answer: '课程资料中没有找到足够的依据。你可以补充具体主题、现象或模型名称，再试一次。',
+      answer: emptyAnswer,
     });
   }
 
-  const messages = buildMessages({ question, chunks: retrieval.chunks, version: qa.promptVersion });
+  const messages = buildMessages({ question, chunks: retrieval.chunks, version });
   context = messages[0].content;
   trace.promptChars = context.length;
   trace.stage = 'model';
@@ -81,8 +92,10 @@ async function answerQuestion(question, { diagnostic = false, complete = chatCom
   let output;
   try {
     calls++;
-    output = await complete({ ...qa, messages });
+    output = await complete({ ...qa, messages, signal });
+    signal?.throwIfAborted();
   } catch (err) {
+    signal?.throwIfAborted();
     trace.modelMs = Math.round(performance.now() - modelStart);
     trace.issue = err.status === 504 ? 'timeout' : err.status ? `upstream_${err.status}` : 'network';
     return finish({
@@ -95,6 +108,10 @@ async function answerQuestion(question, { diagnostic = false, complete = chatCom
   if (diagnostic) trace.raw = output.content;
   usage = output.usage;
   model = output.model;
+  if (output.refused || output.finishReason === 'content_filter') {
+    trace.issue = 'model_refused';
+    return finish({ status: 'model_refused', answer: '模型未能处理这道问题。可以换一种问法，或整理笔记后请老师核对。' });
+  }
   const checked = output.finishReason === 'length' ? { issue: 'truncated' } : parseAnswer(output.content, retrieval.chunks);
   if (checked.issue) {
     trace.stage = 'validation';

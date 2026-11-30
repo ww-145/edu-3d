@@ -24,9 +24,8 @@ function tokenize(text) {
 }
 
 // 检索主函数：返回是否命中、Top-k 片段（含得分与命中词）、得分明细（用于展示排序依据）
-function search(question, k = DEFAULT_K, threshold = THRESHOLD) {
+function search(question, k = DEFAULT_K, threshold = THRESHOLD, chunks = loadChunks()) {
   const qTokens = tokenize(question);
-  const chunks = loadChunks();
   const scored = chunks
     .map((c) => {
       const hits = qTokens.filter((t) => c.text.includes(t));

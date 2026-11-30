@@ -6,6 +6,8 @@ USE edu_3d;
 
 -- 重置表（保持脚本可重复执行）
 DROP TABLE IF EXISTS user_sessions;
+DROP TABLE IF EXISTS knowledge_documents;
+DROP TABLE IF EXISTS qa_tasks;
 DROP TABLE IF EXISTS annotations;
 DROP TABLE IF EXISTS models;
 DROP TABLE IF EXISTS users;

@@ -3,6 +3,8 @@ const app = require('./src/app');
 const config = require('./src/config');
 const { testConnection } = require('./src/models/db');
 const { initSessions } = require('./src/services/userService');
+const { initCourseDocuments } = require('./src/services/courseDocuments');
+const qaTasks = require('./src/models/qaTaskModel');
 const logger = require('./src/middleware/logger');
 
 const PORT = config.port;
@@ -11,6 +13,10 @@ async function start() {
   try {
     await testConnection();
     await initSessions();
+    await initCourseDocuments();
+    await qaTasks.initQaTasks();
+    await qaTasks.cleanup();
+    setInterval(() => qaTasks.cleanup().catch((err) => logger.error(`答疑任务清理失败: ${err.code || err.name}`)), 3600000).unref();
     logger.info(
       `数据库连接成功: ${config.db.host}:${config.db.port}/${config.db.database}`
     );
