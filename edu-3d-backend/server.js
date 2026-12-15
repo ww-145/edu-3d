@@ -4,6 +4,7 @@ const config = require('./src/config');
 const { testConnection } = require('./src/models/db');
 const { initSessions } = require('./src/services/userService');
 const { initCourseDocuments } = require('./src/services/courseDocuments');
+const { initModelLectures } = require('./src/models/modelModel');
 const qaTasks = require('./src/models/qaTaskModel');
 const logger = require('./src/middleware/logger');
 
@@ -14,6 +15,7 @@ async function start() {
     await testConnection();
     await initSessions();
     await initCourseDocuments();
+    await initModelLectures();
     await qaTasks.initQaTasks();
     await qaTasks.cleanup();
     setInterval(() => qaTasks.cleanup().catch((err) => logger.error(`答疑任务清理失败: ${err.code || err.name}`)), 3600000).unref();
@@ -22,6 +24,12 @@ async function start() {
     );
     app.listen(PORT, () => {
       logger.info(`服务已启动: http://localhost:${PORT}`);
+    }).once('error', (err) => {
+      const advice = ['EACCES', 'EADDRINUSE'].includes(err.code)
+        ? '。请在后端 .env 的 PORT 中设置一个可用端口，然后重启前后端。'
+        : '';
+      logger.error(`HTTP 服务无法监听端口 ${PORT}（${err.code || err.message}）${advice}`);
+      process.exit(1);
     });
   } catch (err) {
     // 数据库不可用时打印错误日志并退出，避免带病运行

@@ -57,6 +57,7 @@ async function chatComplete({
       );
       // 保留 401/429 原始语义，其余网关联调失败统一记 502
       err.status = res.status === 401 || res.status === 429 ? res.status : 502;
+      err.upstreamStatus = res.status;
       err.apiError = json.error || null;
       throw err;
     }

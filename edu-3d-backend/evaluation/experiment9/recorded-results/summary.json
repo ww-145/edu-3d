@@ -1,0 +1,66 @@
+{
+  "baseline": "d712a54d7da5502bb0fd48cc0f80cb7fa5b01838",
+  "startedAt": "2026-12-15T14:53:13.476Z",
+  "settings": {
+    "timeoutMs": 250,
+    "retrieval": "keyword",
+    "limit": 3,
+    "threshold": 2
+  },
+  "versions": {
+    "base": {
+      "planned": 25,
+      "passed": 18,
+      "failed": 7,
+      "notRun": 0,
+      "passRate": 72,
+      "meanMs": 34.06,
+      "calls": 20,
+      "simulatedTokens": 10225,
+      "paidCost": 0,
+      "hashes": {
+        "src/services/courseRetrieval.js": "e10a3ddb55fae3b9e15500059cb6c5fa77bb74172be05a279259f6ae4df044f3",
+        "src/services/courseDocuments.js": "cefce5b9da7900fd26531814667948c64a994829a564fcdbc0ee00f7c87cf714",
+        "src/services/promptService.js": "b17a24240095f4f5db5bdd16164a0ea1d8ec6a645ea67fde56da07b1ce7f6da2",
+        "src/models/llmClient.js": "b69bef1922f1de3896533511afd251d05d20bbde2abc815e20cfbde493365409",
+        "src/services/qaService.js": "102e039e1a1e82918ac3bf868284c4ade86b3d9a8748fa68108c3fa9c63d9328"
+      }
+    },
+    "R1": {
+      "planned": 25,
+      "passed": 21,
+      "failed": 4,
+      "notRun": 0,
+      "passRate": 84,
+      "meanMs": 23.55,
+      "calls": 17,
+      "simulatedTokens": 9015,
+      "paidCost": 0,
+      "hashes": {
+        "src/services/courseRetrieval.js": "8209820f96492416b803193750ac3097d00ee78555bd67e7c3e9f021ab801e13",
+        "src/services/courseDocuments.js": "f54449e52ace713b516f95bf88cecb58d7294c8b894e29a05ef01e514f28ce2a",
+        "src/services/promptService.js": "c71ddb45b37c0e08b7a87796c91741f71b0592d8cba2996173bc7b2611a21ee9",
+        "src/models/llmClient.js": "b69bef1922f1de3896533511afd251d05d20bbde2abc815e20cfbde493365409",
+        "src/services/qaService.js": "102e039e1a1e82918ac3bf868284c4ade86b3d9a8748fa68108c3fa9c63d9328"
+      }
+    },
+    "R2": {
+      "planned": 25,
+      "passed": 24,
+      "failed": 1,
+      "notRun": 0,
+      "passRate": 96,
+      "meanMs": 28.99,
+      "calls": 20,
+      "simulatedTokens": 10994,
+      "paidCost": 0,
+      "hashes": {
+        "src/services/courseRetrieval.js": "8209820f96492416b803193750ac3097d00ee78555bd67e7c3e9f021ab801e13",
+        "src/services/courseDocuments.js": "f54449e52ace713b516f95bf88cecb58d7294c8b894e29a05ef01e514f28ce2a",
+        "src/services/promptService.js": "c71ddb45b37c0e08b7a87796c91741f71b0592d8cba2996173bc7b2611a21ee9",
+        "src/models/llmClient.js": "3ed84c5d82eaa384ae2b28a2157c67064af4f2a631453301953ef7d3d5572e4e",
+        "src/services/qaService.js": "6f7f01fd182fa35e39bd5b60e60030618e6ebefe048fb8bace419d552d324f32"
+      }
+    }
+  }
+}

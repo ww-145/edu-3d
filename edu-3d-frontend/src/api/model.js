@@ -10,7 +10,7 @@ export function getModelById(id) {
 }
 
 export function createModel(data) {
-  // 支持 JSON 与 FormData（带3D模型文件上传），上传场景放宽超时到 60 秒
+  // multipart 中同时提交模型文件与对应的讲义。
   return request.post('/models', data, { timeout: 60000 });
 }
 

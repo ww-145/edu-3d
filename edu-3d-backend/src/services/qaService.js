@@ -37,7 +37,7 @@ async function answerQuestion(question, {
   retrieve = search,
   version = qa.promptVersion,
   signal,
-  emptyAnswer = '课程资料中没有找到足够的依据。你可以补充具体主题、现象或模型名称，再试一次。',
+  emptyAnswer = '课程资料中没有找到足够的依据。你可以补充要解决的问题或操作条件，再试一次。',
 } = {}) {
   const start = performance.now();
   signal?.throwIfAborted();
@@ -89,19 +89,31 @@ async function answerQuestion(question, {
   trace.promptChars = context.length;
   trace.stage = 'model';
   const modelStart = performance.now();
+  trace.attempts = [];
   let output;
-  try {
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const attemptStart = performance.now();
     calls++;
-    output = await complete({ ...qa, messages, signal });
-    signal?.throwIfAborted();
-  } catch (err) {
-    signal?.throwIfAborted();
-    trace.modelMs = Math.round(performance.now() - modelStart);
-    trace.issue = err.status === 504 ? 'timeout' : err.status ? `upstream_${err.status}` : 'network';
-    return finish({
-      status: 'model_error',
-      answer: err.status === 504 ? '生成回答超时，请稍后重试。' : '模型服务暂时无法回答，请稍后重试。',
-    });
+    const remaining = Math.max(1, Math.floor(qa.timeoutMs - (attemptStart - modelStart)));
+    try {
+      output = await complete({ ...qa, timeoutMs: remaining, messages, signal });
+      signal?.throwIfAborted();
+      trace.attempts.push({ attempt, status: 'received', ms: Math.round(performance.now() - attemptStart) });
+      break;
+    } catch (err) {
+      signal?.throwIfAborted();
+      const upstreamStatus = err.upstreamStatus ?? err.status;
+      const issue = err.status === 504 ? 'timeout' : err.status ? `upstream_${upstreamStatus}` : 'network';
+      const spent = performance.now() - modelStart;
+      trace.attempts.push({ attempt, status: issue, ms: Math.round(performance.now() - attemptStart) });
+      if (attempt === 1 && [502, 503].includes(upstreamStatus) && spent + 1 < qa.timeoutMs) continue;
+      trace.modelMs = Math.round(spent);
+      trace.issue = issue;
+      return finish({
+        status: 'model_error',
+        answer: err.status === 504 ? '生成回答超时，请稍后重试。' : '模型服务暂时无法回答，请稍后重试。',
+      });
+    }
   }
 
   trace.modelMs = Math.round(performance.now() - modelStart);

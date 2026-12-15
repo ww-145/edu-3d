@@ -6,7 +6,8 @@ function errorHandler(err, req, res, next) {
   if (err.name === 'MulterError') {
     err.status = 400;
     if (err.code === 'LIMIT_FILE_SIZE') {
-      err.message = '文件大小超出限制（图片≤10MB，模型文件≤30MB）';
+      const limits = { lecture: '128 KB', image: '10 MB', file: '30 MB' };
+      err.message = limits[err.field] ? `文件不能超过 ${limits[err.field]}` : '文件大小超出限制';
     }
   }
 

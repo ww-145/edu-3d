@@ -1,6 +1,6 @@
 import request from './request';
 
-// 课后答疑接口（实验5：LLM + RAG 问答）
+// 建模讲解任务与教育模型知识讲解接口。
 
 // 提问：后端检索知识库并调用 DeepSeek 回答（耗时可能较长）
 const tasks = '/qa/tasks';
@@ -29,8 +29,8 @@ export function deleteQaTask(id) {
   return request.delete(`${tasks}/${encodeURIComponent(id)}`);
 }
 
-export function requestExplanation(modelId, annotationId, signal) {
-  return request.post(`/models/${encodeURIComponent(modelId)}/explanation`, { annotationId }, {
+export function requestExplanation(modelId, data, signal) {
+  return request.post(`/models/${encodeURIComponent(modelId)}/explanation`, data, {
     timeout: 60000,
     signal,
   });

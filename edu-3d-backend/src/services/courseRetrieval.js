@@ -38,7 +38,10 @@ function lexicalScores(question, chunks) {
 
 function createCourseRetriever({
   embed = qa.embedding.enabled ? embedTexts : null,
-  load = async () => [...loadChunks(), ...await loadCourseChunks()],
+  load = async () => [
+    ...loadChunks(['3d-modeling-basics.md', '3d-printing-basics.md', 'render-and-light.md']),
+    ...await loadCourseChunks(),
+  ],
   minSimilarity = qa.embedding.minSimilarity,
 } = {}) {
   const cache = new Map();

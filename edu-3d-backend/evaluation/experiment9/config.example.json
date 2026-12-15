@@ -1,0 +1,18 @@
+{
+  "baseline": "d712a54d7da5502bb0fd48cc0f80cb7fa5b01838",
+  "promptKey": "course",
+  "modelRequested": "deepseek-flash",
+  "modelReturned": "edu3d-local-fixture",
+  "temperature": 0.2,
+  "maxTokens": 600,
+  "modelBudgetMs": 250,
+  "fixtureStandardDelayMs": 12,
+  "fixtureTimeoutDelayMs": 500,
+  "embeddingEnabled": false,
+  "retrieval": {
+    "mode": "keyword",
+    "limit": 3,
+    "threshold": 2,
+    "extraDocuments": []
+  }
+}

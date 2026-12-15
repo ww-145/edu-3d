@@ -16,11 +16,13 @@
         <div class="viewer-column">
           <div class="viewer-panel">
             <ModelViewer
+              v-if="viewerPath"
               :model-path="viewerPath"
               :subject="model.subject"
               :annotations="model.annotations"
               @annotation-click="onAnnotationClick"
             />
+            <el-empty v-else description="模型文件尚未就绪" />
           </div>
           <div v-if="canManage" class="model-file-actions">
             <el-upload
@@ -34,7 +36,10 @@
                 {{ model.model_path ? '切换模型' : '添加模型' }}
               </el-button>
             </el-upload>
-            <span class="file-tip">{{ model.model_path ? '已上传模型文件，可点击切换' : '尚未上传模型文件，点击按钮添加后即可 3D 展示' }}</span>
+            <el-button v-if="model.task_id && !model.model_path" size="small" :loading="checkingTask" @click="checkGeneration">
+              查询生成进度
+            </el-button>
+            <span v-if="model.model_path" class="file-tip">已绑定知识讲义，请选用与讲义内容一致的模型文件。</span>
           </div>
         </div>
 
@@ -50,6 +55,7 @@
             <el-descriptions-item label="学科">{{ subjectLabel(model.subject) }}</el-descriptions-item>
             <el-descriptions-item label="年级">{{ model.grade || '—' }}</el-descriptions-item>
             <el-descriptions-item label="描述">{{ model.prompt_text || '—' }}</el-descriptions-item>
+            <el-descriptions-item label="知识讲义">{{ model.lecture.filename }}</el-descriptions-item>
             <el-descriptions-item label="创建时间">{{ formatTime(model.created_at) }}</el-descriptions-item>
           </el-descriptions>
 
@@ -59,7 +65,7 @@
 
           <div class="audit-actions">
             <template v-if="canManage && model.audit_status === 'pending'">
-              <el-button type="success" @click="onApprove">批准</el-button>
+              <el-button type="success" :disabled="!model.model_path" @click="onApprove">批准</el-button>
               <el-button type="danger" @click="onReject">拒绝</el-button>
             </template>
             <el-button v-else @click="router.push('/models')">返回模型库</el-button>
@@ -81,21 +87,31 @@
           </div>
         </div>
       </div>
-      <ModelExplanation
-        v-if="!loading"
-        :key="`${model.model_id}:${activeAnnotation?.anno_id || ''}`"
-        :model-id="model.model_id"
-        :annotation="activeAnnotation"
-      />
+      <el-button v-if="!loading" ref="knowledgeButton" class="knowledge-trigger" type="primary" round
+        aria-controls="model-knowledge-panel" :aria-expanded="explanationOpen" @click="toggleExplanation">
+        知识讲解
+      </el-button>
+      <Teleport to="body">
+        <section v-if="explanationOpen && !loading" id="model-knowledge-panel" class="knowledge-panel"
+          aria-labelledby="model-knowledge-title" @keydown.esc.stop="toggleExplanation">
+          <header>
+            <h2 id="model-knowledge-title">模型知识讲解</h2>
+            <button ref="closeKnowledgeButton" class="knowledge-close" type="button" aria-label="关闭知识讲解" @click="toggleExplanation">×</button>
+          </header>
+          <ModelExplanation :key="`${model.model_id}:${activeAnnotation?.anno_id || ''}`"
+            :model-id="model.model_id" :lecture-name="model.lecture.filename" :annotation="activeAnnotation" />
+        </section>
+      </Teleport>
     </template>
   </div>
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { getModelById, auditModel, uploadModelFile } from '../api/model';
+import { getGenerateTask } from '../api/generate';
 import { subjectLabel, auditInfo } from '../utils/constants';
 import ModelViewer from '../components/ModelViewer.vue';
 import ModelExplanation from '../components/ModelExplanation.vue';
@@ -109,6 +125,10 @@ const loading = ref(true);
 const loadError = ref('');
 const activeAnnotation = ref(null);
 const uploading = ref(false);
+const checkingTask = ref(false);
+const explanationOpen = ref(false);
+const knowledgeButton = ref(null);
+const closeKnowledgeButton = ref(null);
 const fileRevision = ref('');
 const canManage = computed(() => user.isTeacher && model.value?.user_id === user.user?.user_id);
 const viewerPath = computed(() => {
@@ -130,6 +150,7 @@ function formatTime(iso) {
 async function load() {
   const version = ++requestVersion;
   const id = route.params.id;
+  if (model.value?.model_id !== id) explanationOpen.value = false;
   loading.value = true;
   try {
     const res = await getModelById(id);
@@ -150,6 +171,29 @@ async function load() {
 
 function onAnnotationClick(anno) {
   activeAnnotation.value = activeAnnotation.value?.anno_id === anno.anno_id ? null : anno;
+}
+
+async function toggleExplanation() {
+  explanationOpen.value = !explanationOpen.value;
+  await nextTick();
+  if (explanationOpen.value) closeKnowledgeButton.value?.focus();
+  else knowledgeButton.value?.$el.focus();
+}
+
+async function checkGeneration() {
+  const { task_id: taskId, model_id: modelId } = model.value;
+  checkingTask.value = true;
+  try {
+    const { data } = await getGenerateTask(taskId);
+    if (route.params.id !== modelId) return;
+    if (data.status === 'success') await load();
+    else if (['failed', 'cancelled'].includes(data.status)) ElMessage.error(data.error_message || '生成未完成，可上传现有模型文件');
+    else ElMessage.info(`模型生成中（${data.progress}%）`);
+  } catch {
+    // 错误提示由请求拦截器处理。
+  } finally {
+    checkingTask.value = false;
+  }
 }
 
 // 上传/切换模型文件：校验格式与大小后提交，成功后刷新详情重新加载模型
@@ -236,6 +280,26 @@ onBeforeUnmount(() => { requestVersion++; });
 .model-detail {
   padding: 8px 0;
 }
+
+.knowledge-trigger { position: fixed; right: 20px; bottom: 20px; z-index: 110; box-shadow: 0 6px 22px #283f8852; }
+.knowledge-panel {
+  position: fixed;
+  z-index: 111;
+  right: 20px;
+  bottom: 66px;
+  width: min(420px, calc(100vw - 40px));
+  max-height: min(65vh, calc(100dvh - 86px));
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 18px;
+  background: white;
+  border: 1px solid #d5dbea;
+  border-radius: 14px;
+  box-shadow: 0 12px 38px #16254c34;
+}
+.knowledge-panel header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
+.knowledge-panel h2 { font-size: 1.1rem; }
+.knowledge-close { width: 32px; height: 32px; font-size: 22px; color: #30364b; background: #f0f3fa; border: 0; border-radius: 6px; cursor: pointer; }
 
 .detail-status {
   margin-bottom: 8px;

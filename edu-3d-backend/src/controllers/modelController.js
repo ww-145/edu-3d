@@ -39,7 +39,13 @@ async function getModelById(req, res, next) {
     if (!model) {
       return res.status(404).json({ code: 404, message: '模型不存在或无权限操作' });
     }
-    res.json({ code: 0, message: 'success', data: model });
+    const { lecture, task_id: taskId, ...details } = model;
+    const ownsTask = req.user.role === 'teacher' && req.user.user_id === model.user_id;
+    res.json({ code: 0, message: 'success', data: {
+      ...details,
+      ...(ownsTask && { task_id: taskId }),
+      lecture: { title: lecture.title, filename: lecture.filename },
+    } });
   } catch (err) {
     next(err);
   }
@@ -57,7 +63,8 @@ async function createModel(req, res, next) {
       subject,
       grade,
       promptText: prompt_text,
-      file: req.file,
+      file: req.files?.file?.[0],
+      lectureFile: req.files?.lecture?.[0],
     });
 
     res.status(201).json({

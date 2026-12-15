@@ -14,5 +14,5 @@ export function createImageTo3d(formData) {
 
 // 查询生成任务状态
 export function getGenerateTask(taskId) {
-  return request.get(`/generate/task/${taskId}`);
+  return request.get(`/generate/task/${encodeURIComponent(taskId)}`, { timeout: 60000 });
 }

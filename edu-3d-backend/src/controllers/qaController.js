@@ -25,16 +25,27 @@ async function ask(req, res, next) {
 }
 
 async function explain(req, res, next) {
+  const controller = new AbortController();
+  const onClose = () => { if (!res.writableEnded) controller.abort(); };
+  res.on('close', onClose);
   try {
-    const { annotationId } = req.body || {};
+    const { annotationId, question = '' } = req.body || {};
     if (annotationId !== undefined && (typeof annotationId !== 'string' || !annotationId.trim() || annotationId.length > 32)) {
       return res.status(400).json({ code: 400, message: '标注编号无效' });
     }
-    const result = await explainModel(req.params.id, annotationId, req.user);
+    if (typeof question !== 'string' || question.length > 200) {
+      return res.status(400).json({ code: 400, message: '问题不能超过 200 个字符' });
+    }
+    const result = await explainModel(req.params.id, annotationId, req.user, {
+      question: question.trim(),
+      signal: controller.signal,
+    });
     if (!result) return res.status(404).json({ code: 404, message: '模型不存在或尚未发布' });
     sendAnswer(req, res, result);
   } catch (err) {
-    next(err);
+    if (!controller.signal.aborted) next(err);
+  } finally {
+    res.off('close', onClose);
   }
 }
 

@@ -59,7 +59,7 @@ test('向量故障时保留关键词检索，删除资料后缓存中的旧向�
   assert.ok((await retrieve('查询')).chunks.every((chunk) => chunk.id !== 'D1-1'));
 });
 
-test('模型讲解保持模型可见权限，并引用当前部位标注和讲义', async () => {
+test('模型讲解保持模型可见权限，且只引用当前模型的教师讲义', async () => {
   const viewer = { user_id: 'student1', role: 'student' };
   const fixtures = {
     getModel: async (id, actor) => {
@@ -68,29 +68,27 @@ test('模型讲解保持模型可见权限，并引用当前部位标注和讲�
       return {
         name: '示例模型',
         prompt_text: '生成描述不是讲义',
+        lecture: { title: '组件讲义', filename: '组件讲义.md', body: '## 组件甲\n讲义说明组件甲连接主体。' },
         annotations: [
-          { anno_id: 'a1', name: '组件甲', description: '连接主体。' },
+          { anno_id: 'a1', name: '组件甲', description: '标注内容不构成讲义引用。' },
           { anno_id: 'a2', name: '组件乙', description: '支撑底座。' },
         ],
       };
     },
-    search: async (query) => {
-      assert.match(query, /组件甲/);
-      return { mode: 'hybrid', chunks: [passages[1]], scored: [] };
-    },
     answer: (question, options) => answerQuestion(question, {
       ...options,
       complete: async ({ messages }) => {
-        assert.match(messages[0].content, /组件甲/);
-        assert.doesNotMatch(messages[0].content, /组件乙|生成描述不是讲义/);
-        return { content: '{"status":"answered","answer":"有依据的讲解","refs":["M1","D1-1"]}' };
+        assert.match(messages[0].content, /讲义说明组件甲连接主体/);
+        assert.doesNotMatch(messages[0].content, /组件乙|生成描述不是讲义|标注内容不构成讲义引用|逐层沉积/);
+        assert.match(messages[1].content, /组件甲有什么作用/);
+        return { content: '{"status":"answered","answer":"有依据的讲解","refs":["M1"]}' };
       },
     }),
   };
   assert.equal(await explainModel('hidden', undefined, viewer, fixtures), null);
   await assert.rejects(explainModel('m1', 'foreign', viewer, fixtures), { status: 400 });
-  const result = await explainModel('m1', 'a1', viewer, fixtures);
+  const result = await explainModel('m1', 'a1', viewer, { ...fixtures, question: '组件甲有什么作用？' });
   assert.equal(result.status, 'answered');
-  assert.equal(result.sources[0].source, '模型库部位标注');
-  assert.equal(result.sources[1].documentTitle, '教师工艺讲义');
+  assert.equal(result.sources[0].source, '组件讲义.md');
+  assert.equal(result.retrievalMode, 'lecture');
 });

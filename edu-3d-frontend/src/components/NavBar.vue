@@ -12,11 +12,11 @@
         </router-link>
         <router-link to="/models" class="nav-link" :class="{ active: isActive('/models') }">模型库</router-link>
         <router-link v-if="userStore.isTeacher" to="/models/create" class="nav-link" :class="{ active: isActive('/models/create') }">
-          手动创建
+          上传模型
         </router-link>
-        <router-link to="/qa" class="nav-link" :class="{ active: isActive('/qa') }">课后答疑</router-link>
+        <router-link to="/qa" class="nav-link" :class="{ active: isActive('/qa') }">建模讲解</router-link>
         <router-link v-if="userStore.isTeacher" to="/knowledge" class="nav-link" :class="{ active: isActive('/knowledge') }">
-          课程资料
+          建模资料
         </router-link>
       </nav>
       <div class="user-info">

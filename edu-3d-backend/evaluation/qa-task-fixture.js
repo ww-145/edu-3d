@@ -15,7 +15,7 @@ function listen(server) {
 const close = (server) => server.listening ? new Promise((resolve) => server.close(resolve)) : Promise.resolve();
 const questionFor = (label) => `FDM 和 SLA 打印的原理有什么区别？（${label}）`;
 
-async function withQaFixture(work, { modelDelay = 450, timeout = 1600 } = {}) {
+async function withQaFixture(work, { modelDelay = 450, timeout = 1600, selectAnswer } = {}) {
   const schema = `edu3d_qa_verify_${randomBytes(6).toString('hex')}`;
   const counters = new Map();
   const disconnected = new Set();
@@ -32,7 +32,7 @@ async function withQaFixture(work, { modelDelay = 450, timeout = 1600 } = {}) {
     const status = question.includes('拒答') ? 'content_filter' : 'stop';
     const response = {
       model: 'integration-fixture',
-      choices: [{ finish_reason: status, message: { content: JSON.stringify({
+      choices: [{ finish_reason: status, message: { content: JSON.stringify(selectAnswer?.(question, sources) || {
         status: 'answered',
         answer: `${question}\nFDM 通过挤出熔融丝材逐层堆积，SLA 使用光使液态树脂固化。`,
         refs: [question.includes('错误引用') ? 'K9999' : source.id],
@@ -56,6 +56,7 @@ async function withQaFixture(work, { modelDelay = 450, timeout = 1600 } = {}) {
     await admin.query(`CREATE DATABASE \`${schema}\` CHARACTER SET utf8mb4`);
     config.db.database = schema;
     config.auth.secureCookie = false;
+    config.auth.teacherCode = 'local-fixture-invite';
     config.deepseek.baseUrl = await listen(mock);
     config.deepseek.apiKey = 'fixture-no-external-api';
     qa.embedding.enabled = false;

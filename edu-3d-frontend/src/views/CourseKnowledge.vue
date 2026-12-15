@@ -1,9 +1,9 @@
 <template>
   <section class="course-knowledge">
-    <h1>课程资料</h1>
+    <h1>建模资料</h1>
     <form class="knowledge-form" @submit.prevent="publish">
       <h2>上传并发布</h2>
-      <p>学生可在答疑和模型讲解中查看引用片段。生成回答时，相关片段会发送给系统配置的模型服务。</p>
+      <p>上传建模、渲染、导出或打印流程资料，供「建模讲解」引用。教育模型的学科讲义请随模型上传。生成回答时，相关片段会发送给系统配置的模型服务。</p>
       <label for="document-title">资料标题（选填）</label>
       <el-input id="document-title" v-model="title" maxlength="100" :disabled="busy" placeholder="默认使用文件名" />
       <label for="document-file">UTF-8 文本文件（.md 或 .txt，最大 128 KB）</label>
@@ -20,6 +20,7 @@
           <div>
             <strong>{{ document.title }}</strong>
             <p>{{ document.filename }} · {{ document.chunk_count }} 个检索片段</p>
+            <p v-if="!document.modeling">旧资料，尚未归为建模资料。如需用于建模讲解，可重新上传。</p>
           </div>
           <el-button text type="danger" :disabled="busy" @click="remove(document)">移除</el-button>
         </li>
@@ -77,7 +78,7 @@ async function remove(document) {
   if (busy.value) return;
   removing.value = true;
   try {
-    await ElMessageBox.confirm(`移除「${document.title}」后，新回答将无法引用该资料。`, '移除课程资料', {
+    await ElMessageBox.confirm(`移除「${document.title}」后，新回答将无法引用该资料。`, '移除建模资料', {
       type: 'warning',
       confirmButtonText: '移除',
       cancelButtonText: '取消',

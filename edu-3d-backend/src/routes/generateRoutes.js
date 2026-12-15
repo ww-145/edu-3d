@@ -2,16 +2,20 @@
 const express = require('express');
 const generateController = require('../controllers/generateController');
 const { validateGenerate, validateImageGenerate } = require('../middleware/validateGenerate');
-const { uploadImage } = require('../middleware/upload');
+const { uploadImage, uploadLecture } = require('../middleware/upload');
 const { requireTeacher } = require('../middleware/auth');
 
 const router = express.Router();
 
-router.post('/generate/text-to-3d', requireTeacher, validateGenerate, generateController.createTextTo3d);
+router.post('/generate/text-to-3d', requireTeacher, uploadLecture, validateGenerate, generateController.createTextTo3d);
 router.post(
   '/generate/image-to-3d',
   requireTeacher,
-  uploadImage.single('image'),
+  uploadImage.fields([{ name: 'image', maxCount: 1 }, { name: 'lecture', maxCount: 1 }]),
+  (req, res, next) => {
+    req.file = req.files?.image?.[0];
+    next();
+  },
   validateImageGenerate,
   generateController.createImageTo3d
 );

@@ -4,6 +4,8 @@ const path = require('path');
 const modelModel = require('../models/modelModel');
 const annotationModel = require('../models/annotationModel');
 const { randomUUID } = require('crypto');
+const { parseModelLecture } = require('./courseDocuments');
+const { validateModelAsset } = require('./modelAsset');
 
 // 开发阶段模型文件存储目录（与 generateService 一致，由 /models 静态服务对外提供）
 const STORAGE_DIR = path.join(__dirname, '..', '..', 'storage', 'models');
@@ -38,32 +40,27 @@ async function getModelById(modelId, viewer) {
   const model = await modelModel.findById(modelId, viewer);
   if (!model) return null;
   const annotations = await annotationModel.findByModelId(modelId);
-  return { ...model, annotations };
+  const lecture = typeof model.lecture === 'string' ? JSON.parse(model.lecture) : model.lecture;
+  return { ...model, lecture, annotations };
 }
 
-// 创建模型：默认待审核；上传了3D文件时保存到本地并通过静态服务展示，
-// 未上传时模型文件路径为空，详情页展示占位示意模型
-async function createModel({ userId, name, subject, grade, promptText, file }) {
+async function createModel({ userId, name, subject, grade, promptText, file, lectureFile }) {
+  const ext = validateModelAsset(file);
+  const lecture = parseModelLecture(lectureFile);
   const modelId = genModelId();
-  let modelPath = null;
-
-  if (file) {
-    ensureStorage();
-    const ext = path.extname(file.originalname || '').toLowerCase() || '.glb';
-    const filename = `${modelId}${ext}`;
-    fs.writeFileSync(path.join(STORAGE_DIR, filename), file.buffer);
-    modelPath = `/models/${filename}`;
+  const filename = `${modelId}${ext}`;
+  ensureStorage();
+  const target = path.join(STORAGE_DIR, filename);
+  await fs.promises.writeFile(target, file.buffer, { flag: 'wx' });
+  try {
+    return await modelModel.create({
+      modelId, userId, name, subject, grade: grade || null, promptText: promptText || null,
+      modelPath: `/models/${filename}`, lecture,
+    });
+  } catch (error) {
+    await fs.promises.unlink(target).catch(() => {});
+    throw error;
   }
-
-  return modelModel.create({
-    modelId,
-    userId,
-    name,
-    subject,
-    grade: grade || null,
-    promptText: promptText || null,
-    modelPath,
-  });
 }
 
 // 上传/切换模型文件：仅创建者本人可操作；写入新文件后清理同模型的旧文件
@@ -86,7 +83,7 @@ async function updateModelFile({ modelId, userId, file }) {
   }
 
   ensureStorage();
-  const ext = path.extname(file.originalname || '').toLowerCase() || '.glb';
+  const ext = validateModelAsset(file);
   const filename = `${modelId}${ext}`;
   fs.writeFileSync(path.join(STORAGE_DIR, filename), file.buffer);
 
@@ -115,6 +112,9 @@ async function auditModel({ modelId, userId, action, rejectReason }) {
     throw err;
   }
   if (action === 'approve') {
+    if (!model.model_path || !fs.existsSync(path.join(STORAGE_DIR, path.basename(model.model_path)))) {
+      throw Object.assign(new Error('模型文件就绪后才能批准发布'), { status: 400 });
+    }
     return modelModel.updateAuditStatus(modelId, 'approved', null);
   }
   // reject：拒绝原因必填

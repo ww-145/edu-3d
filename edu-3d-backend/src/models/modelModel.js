@@ -4,15 +4,25 @@ const { pool } = require('./db');
 // 学科枚举白名单（与数据库 ENUM、前端下拉一致）
 const SUBJECTS = ['math', 'physics', 'biology', 'chemistry', 'geography'];
 
+async function initModelLectures() {
+  try {
+    const [columns] = await pool.query("SHOW COLUMNS FROM models LIKE 'lecture'");
+    if (!columns.length) await pool.query('ALTER TABLE models ADD COLUMN lecture JSON NULL');
+  } catch (error) {
+    if (error.code !== 'ER_DUP_FIELDNAME') throw error;
+  }
+}
+
 // 列表查询：支持学科筛选、名称关键词搜索、分页
 function visibilityCondition(viewer, params) {
-  if (viewer.role !== 'teacher') return "audit_status = 'approved'";
+  const published = "(audit_status = 'approved' AND model_path IS NOT NULL AND model_path <> '')";
+  if (viewer.role !== 'teacher') return published;
   params.push(viewer.user_id);
-  return "(audit_status = 'approved' OR user_id = ?)";
+  return `(${published} OR user_id = ?)`;
 }
 
 async function queryList({ subject, keyword, page, pageSize, viewer }) {
-  const conditions = [];
+  const conditions = ['lecture IS NOT NULL'];
   const params = [];
   if (viewer) conditions.push(visibilityCondition(viewer, params));
 
@@ -49,8 +59,8 @@ async function findById(modelId, viewer) {
   const visibility = viewer ? ` AND ${visibilityCondition(viewer, params)}` : '';
   const sql = `
     SELECT model_id, user_id, name, subject, grade, prompt_text,
-           model_path, audit_status, reject_reason, created_at, updated_at
-    FROM models WHERE model_id = ?${visibility}
+           model_path, lecture, task_id, audit_status, reject_reason, created_at, updated_at
+    FROM models WHERE model_id = ? AND lecture IS NOT NULL${visibility}
   `;
   const [rows] = await pool.query(sql, params);
   return rows[0] || null;
@@ -60,7 +70,7 @@ async function canReadModelFile(modelPath, viewer) {
   const params = [modelPath];
   const visibility = visibilityCondition(viewer, params);
   const [rows] = await pool.execute(
-    `SELECT 1 FROM models WHERE BINARY model_path = ? AND ${visibility} LIMIT 1`,
+    `SELECT 1 FROM models WHERE BINARY model_path = ? AND lecture IS NOT NULL AND ${visibility} LIMIT 1`,
     params
   );
   return rows.length > 0;
@@ -71,37 +81,39 @@ async function findByTaskId(taskId) {
   const sql = `
     SELECT model_id, user_id, name, subject, grade, prompt_text,
            model_path, audit_status, reject_reason, task_id, created_at, updated_at
-    FROM models WHERE task_id = ?
+    FROM models WHERE task_id = ? AND lecture IS NOT NULL
   `;
   const [rows] = await pool.query(sql, [taskId]);
   return rows[0] || null;
 }
 
 // 创建模型（手动创建），默认审核状态为 pending
-async function create({ modelId, userId, name, subject, grade, promptText, modelPath }) {
+async function create({ modelId, userId, name, subject, grade, promptText, modelPath, lecture }) {
   const sql = `
-    INSERT INTO models (model_id, user_id, name, subject, grade, prompt_text, model_path, audit_status)
-    VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')
+    INSERT INTO models (model_id, user_id, name, subject, grade, prompt_text, model_path, lecture, audit_status)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending')
   `;
-  await pool.query(sql, [modelId, userId, name, subject, grade, promptText, modelPath]);
-  return findById(modelId);
+  await pool.execute(sql, [modelId, userId, name, subject, grade, promptText, modelPath, JSON.stringify(lecture)]);
+  return { model_id: modelId, audit_status: 'pending' };
 }
 
 // 创建模型（AI 生成，附带 Tripo 任务 ID），默认审核状态为 pending
-async function createWithTask({ modelId, userId, name, subject, grade, promptText, taskId }) {
+async function createWithTask({ modelId, userId, name, subject, grade, promptText, taskId, lecture }) {
   const sql = `
-    INSERT INTO models (model_id, user_id, name, subject, grade, prompt_text, model_path, audit_status, task_id)
-    VALUES (?, ?, ?, ?, ?, ?, '', 'pending', ?)
+    INSERT INTO models (model_id, user_id, name, subject, grade, prompt_text, model_path, audit_status, task_id, lecture)
+    VALUES (?, ?, ?, ?, ?, ?, '', 'pending', ?, ?)
   `;
-  await pool.query(sql, [modelId, userId, name, subject, grade, promptText, taskId]);
+  await pool.execute(sql, [modelId, userId, name, subject, grade, promptText, taskId, JSON.stringify(lecture)]);
   return findByTaskId(taskId);
 }
 
 // 任务完成后更新模型文件路径
 async function updateModelPathByTaskId(taskId, modelPath) {
-  const sql = `UPDATE models SET model_path = ? WHERE task_id = ?`;
-  await pool.query(sql, [modelPath, taskId]);
-  return findByTaskId(taskId);
+  const [result] = await pool.execute(
+    "UPDATE models SET model_path = ? WHERE task_id = ? AND model_path = '' AND lecture IS NOT NULL",
+    [modelPath, taskId]
+  );
+  return result.affectedRows > 0;
 }
 
 // 按模型 ID 更新模型文件路径（上传/切换模型文件）
@@ -124,6 +136,7 @@ async function updateAuditStatus(modelId, status, rejectReason) {
 
 module.exports = {
   SUBJECTS,
+  initModelLectures,
   queryList,
   findById,
   canReadModelFile,

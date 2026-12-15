@@ -6,7 +6,7 @@
     </div>
 
     <div class="generate-card">
-      <el-radio-group v-model="mode" class="mode-switch" :disabled="generating" @change="onModeChange">
+      <el-radio-group v-model="mode" class="mode-switch" :disabled="generating || submitting" @change="onModeChange">
         <el-radio-button value="text">文字生成</el-radio-button>
         <el-radio-button value="image">图片生成</el-radio-button>
       </el-radio-group>
@@ -69,11 +69,15 @@
           </el-form-item>
         </div>
 
+        <el-form-item label="知识讲义" for="model-lecture" required>
+          <LectureUpload v-model="lectureFile" :disabled="generating || submitting" />
+        </el-form-item>
+
         <el-form-item>
           <el-button type="primary" size="large" :loading="submitting" :disabled="generating" @click="onSubmit">
             {{ generating ? '生成中...' : '生成模型' }}
           </el-button>
-          <el-button size="large" :disabled="generating" @click="resetForm">重置</el-button>
+          <el-button size="large" :disabled="generating || submitting" @click="resetForm">重置</el-button>
         </el-form-item>
       </el-form>
 
@@ -102,6 +106,7 @@
 import { ref, reactive, computed, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
+import LectureUpload from '../components/LectureUpload.vue';
 import { createTextTo3d, createImageTo3d, getGenerateTask } from '../api/generate';
 import { SUBJECTS } from '../utils/constants';
 
@@ -115,6 +120,7 @@ const formRef = ref(null);
 const uploadRef = ref(null);
 const mode = ref('text'); // text: 文字生成；image: 图片生成
 const imageFile = ref(null);
+const lectureFile = ref(null);
 const fileList = ref([]);
 const submitting = ref(false);
 const generating = ref(false);
@@ -205,6 +211,7 @@ function onImageExceed() {
 function resetForm() {
   mode.value = 'text';
   imageFile.value = null;
+  lectureFile.value = null;
   fileList.value = [];
   failed.value = false;
   form.prompt = '';
@@ -215,7 +222,7 @@ function resetForm() {
 
 function stopPolling() {
   if (timer) {
-    clearInterval(timer);
+    clearTimeout(timer);
     timer = null;
   }
   generating.value = false;
@@ -234,10 +241,12 @@ function startPolling(taskId) {
   progress.value = 0;
   elapsed.value = 0;
 
-  timer = setInterval(async () => {
+  const poll = async () => {
+    const activeTimer = timer;
     elapsed.value += POLL_INTERVAL;
     try {
       const res = await getGenerateTask(taskId);
+      if (timer !== activeTimer) return;
       const data = res.data || {};
 
       if (data.status === 'success') {
@@ -254,41 +263,41 @@ function startPolling(taskId) {
         failMessage.value = '生成超时，请稍后重试（任务可能在后台继续）';
       } else {
         progress.value = data.progress || 0;
+        timer = setTimeout(poll, POLL_INTERVAL);
       }
     } catch (e) {
+      if (timer !== activeTimer) return;
       stopPolling();
       failed.value = true;
       failMessage.value = '查询生成状态失败，请检查网络后重试';
     }
-  }, POLL_INTERVAL);
+  };
+  timer = setTimeout(poll, POLL_INTERVAL);
 }
 
 async function onSubmit() {
-  if (!formRef.value) return;
+  if (!formRef.value || submitting.value || generating.value) return;
   try {
     await formRef.value.validate();
   } catch (e) {
     return;
   }
 
+  if (!lectureFile.value) {
+    ElMessage.warning('请上传模型知识讲义');
+    return;
+  }
+
   submitting.value = true;
   failed.value = false;
   try {
-    let res;
-    if (mode.value === 'image') {
-      const formData = new FormData();
-      formData.append('image', imageFile.value, imageFile.value.name);
-      formData.append('subject', form.subject);
-      if (form.grade) formData.append('grade', form.grade);
-      if (form.prompt && form.prompt.trim()) formData.append('prompt', form.prompt.trim());
-      res = await createImageTo3d(formData);
-    } else {
-      res = await createTextTo3d({
-        prompt: form.prompt.trim(),
-        subject: form.subject,
-        grade: form.grade,
-      });
-    }
+    const formData = new FormData();
+    formData.append('lecture', lectureFile.value);
+    formData.append('subject', form.subject);
+    if (form.grade) formData.append('grade', form.grade);
+    if (form.prompt.trim()) formData.append('prompt', form.prompt.trim());
+    if (mode.value === 'image') formData.append('image', imageFile.value);
+    const res = await (mode.value === 'image' ? createImageTo3d(formData) : createTextTo3d(formData));
 
     const { task_id } = res.data || {};
     if (!task_id) {
@@ -301,9 +310,7 @@ async function onSubmit() {
   } catch (e) {
     submitting.value = false;
     failed.value = true;
-    failMessage.value = mode.value === 'image'
-      ? '图片生成任务创建失败，请检查图片格式或 API Key 配置'
-      : '创建生成任务失败，请检查 API Key 配置或网络';
+    failMessage.value = e.response?.data?.message || '创建生成任务失败，请稍后重试';
   }
 }
 

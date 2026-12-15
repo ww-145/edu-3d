@@ -12,8 +12,9 @@ const MODEL_EXTS = ['.glb', '.gltf'];
 // 生成图片上传：字段名 image，仅允许常见图片格式
 const uploadImage = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: IMAGE_LIMIT, files: 1 },
+  limits: { fileSize: IMAGE_LIMIT, files: 2, fields: 6, fieldSize: 4096 },
   fileFilter(req, file, cb) {
+    if (file.fieldname === 'lecture') return cb(null, true);
     if (!IMAGE_TYPES.includes(file.mimetype)) {
       const err = new Error('仅支持 JPG/PNG/WebP 格式图片');
       err.status = 400;
@@ -26,8 +27,9 @@ const uploadImage = multer({
 // 3D 模型文件上传：字段名 file，仅允许 GLB/GLTF
 const uploadModelFile = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: MODEL_LIMIT, files: 1 },
+  limits: { fileSize: MODEL_LIMIT, files: 2, fields: 6, fieldSize: 4096 },
   fileFilter(req, file, cb) {
+    if (file.fieldname === 'lecture') return cb(null, true);
     const ext = path.extname(file.originalname || '').toLowerCase();
     if (!MODEL_EXTS.includes(ext)) {
       const err = new Error('仅支持 .glb / .gltf 格式的3D模型文件');
@@ -38,4 +40,9 @@ const uploadModelFile = multer({
   },
 });
 
-module.exports = { uploadImage, uploadModelFile };
+const uploadLecture = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 128 * 1024, files: 1, fields: 6, fieldSize: 4096 },
+}).fields([{ name: 'lecture', maxCount: 1 }]);
+
+module.exports = { uploadImage, uploadModelFile, uploadLecture };

@@ -2,19 +2,19 @@
   <div class="home">
     <section class="welcome">
       <h1>你好，{{ userStore.displayName }} 👋</h1>
-      <p>{{ userStore.isTeacher ? '创建、预览和管理你的 3D 教学模型。' : '浏览 3D 教学模型、查看部位讲解和提交课后问题。' }}</p>
+      <p>{{ userStore.isTeacher ? '创建、预览和管理你的 3D 教学模型。' : '浏览 3D 教学模型，查看学科知识讲解或学习建模方法。' }}</p>
     </section>
 
     <section class="quick-entry">
       <div v-if="userStore.isTeacher" class="entry-card primary" @click="router.push('/generate')">
         <div class="entry-icon">✨</div>
         <div class="entry-title">AI 生成模型</div>
-        <div class="entry-desc">输入文字描述，AI 自动生成 3D 教学模型</div>
+        <div class="entry-desc">用文字或图片生成 3D 模型，并上传配套讲义</div>
       </div>
       <div v-if="userStore.isTeacher" class="entry-card" @click="router.push('/models/create')">
         <div class="entry-icon">➕</div>
-        <div class="entry-title">手动创建</div>
-        <div class="entry-desc">填写模型信息，手动创建一条模型记录</div>
+        <div class="entry-title">上传模型</div>
+        <div class="entry-desc">上传 3D 模型文件和配套知识讲义</div>
       </div>
       <div class="entry-card" @click="router.push('/models')">
         <div class="entry-icon">📚</div>
@@ -23,8 +23,8 @@
       </div>
       <div v-if="!userStore.isTeacher" class="entry-card" @click="router.push('/qa')">
         <div class="entry-icon">💬</div>
-        <div class="entry-title">课后答疑</div>
-        <div class="entry-desc">提问并查看回答依据</div>
+        <div class="entry-title">建模讲解</div>
+        <div class="entry-desc">提问建模、渲染及 3D 打印，查看回答出处</div>
       </div>
     </section>
 

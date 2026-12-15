@@ -15,8 +15,8 @@ const routes = [
   { path: '/models', name: 'model-list', component: ModelList, meta: { title: '模型库' } },
   { path: '/models/create', name: 'model-create', component: ModelCreate, meta: { title: '创建模型', teacher: true } },
   { path: '/models/:id', name: 'model-detail', component: () => import('../views/ModelDetail.vue'), meta: { title: '模型详情' } },
-  { path: '/qa', name: 'qa', component: QaAsk, meta: { title: '课后答疑' } },
-  { path: '/knowledge', name: 'knowledge', component: () => import('../views/CourseKnowledge.vue'), meta: { title: '课程资料', teacher: true } },
+  { path: '/qa', name: 'qa', component: QaAsk, meta: { title: '建模讲解' } },
+  { path: '/knowledge', name: 'knowledge', component: () => import('../views/CourseKnowledge.vue'), meta: { title: '建模资料', teacher: true } },
   { path: '/:pathMatch(.*)*', redirect: '/' },
 ];
 

@@ -1,13 +1,13 @@
 <template>
   <main class="qa-workspace">
     <header>
-      <h1>课后答疑</h1>
-      <p>提交课程问题，核对引用原文，再把有用的内容整理成自己的复习笔记。</p>
+      <h1>建模讲解</h1>
+      <p>询问 3D 建模、材质渲染、模型导出或打印流程。学习某个教育模型的学科知识时，请打开该模型详情页的「知识讲解」。</p>
     </header>
     <div class="qa-grid">
       <section class="qa-panel">
         <form class="qa-form" @submit.prevent="submit">
-          <label for="qa-question">课程问题</label>
+          <label for="qa-question">建模问题</label>
           <el-input id="qa-question" v-model="question" type="textarea" :rows="3" maxlength="200"
             show-word-limit placeholder="例如：FDM 和 SLA 有什么区别？"
             :disabled="submitting" @keydown.enter.exact.prevent="submit" />

@@ -1,0 +1,2 @@
+# Keep archived source bytes identical to the SHA-256 values in summary.json.
+version-files/** -text

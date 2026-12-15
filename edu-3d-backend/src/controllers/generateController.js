@@ -7,7 +7,7 @@ async function createTextTo3d(req, res, next) {
   try {
     const userId = req.user.user_id;
     const { prompt, subject, grade } = req.body;
-    const result = await generateService.createTask({ userId, prompt, subject, grade });
+    const result = await generateService.createTask({ userId, prompt, subject, grade, lectureFile: req.files?.lecture?.[0] });
     res.status(202).json({ code: 0, message: '生成任务已创建', data: result });
   } catch (err) {
     next(err);
@@ -22,6 +22,7 @@ async function createImageTo3d(req, res, next) {
     const result = await generateService.createImageTask({
       userId,
       file: req.file,
+      lectureFile: req.files?.lecture?.[0],
       subject,
       grade,
       prompt,

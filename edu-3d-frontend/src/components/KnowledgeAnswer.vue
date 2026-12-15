@@ -11,7 +11,7 @@
       </details>
     </div>
     <p class="answer-stats">
-      {{ result.retrievalMode === 'hybrid' ? '混合检索' : '关键词检索' }}
+      {{ retrievalLabels[result.retrievalMode] || '关键词检索' }}
       · 耗时 {{ result.ms }} 毫秒 · 模型调用 {{ result.calls }} 次
       <span v-if="result.usage?.total_tokens != null"> · {{ result.usage.total_tokens }} Token</span>
     </p>
@@ -34,6 +34,7 @@ const statusLabels = {
   model_error: '暂时无法生成',
   model_refused: '模型未能处理',
 };
+const retrievalLabels = { hybrid: '混合检索', lecture: '模型讲义' };
 </script>
 
 <style scoped>

@@ -12,8 +12,9 @@ const router = express.Router();
 router.get('/models', modelController.getModels);
 router.get('/models/:id', modelController.getModelById);
 router.post('/models/:id/explanation', qaController.explain);
-// 创建模型：支持 JSON（不带文件）与 multipart（带3D模型文件）两种请求
-router.post('/models', requireTeacher, uploadModelFile.single('file'), validateCreateModel, modelController.createModel);
+router.post('/models', requireTeacher, uploadModelFile.fields([
+  { name: 'file', maxCount: 1 }, { name: 'lecture', maxCount: 1 },
+]), validateCreateModel, modelController.createModel);
 // 上传/切换模型的3D文件（仅创建者本人）
 router.post('/models/:id/upload', requireTeacher, uploadModelFile.single('file'), modelController.uploadModelFile);
 router.post('/models/:id/audit', requireTeacher, validateAudit, modelController.auditModel);

@@ -45,7 +45,7 @@
           />
         </el-form-item>
 
-        <el-form-item label="模型文件" prop="modelFile">
+        <el-form-item label="模型文件" required>
           <el-upload
             ref="uploadRef"
             class="model-uploader"
@@ -61,15 +61,19 @@
             <div class="el-upload__text">拖拽 3D 模型文件到此处，或<em>点击选择文件</em></div>
             <template #tip>
               <div class="el-upload__tip">
-                支持 .glb / .gltf 格式（推荐 .glb 单文件格式），不超过 30MB；上传后可在详情页进行 3D 展示，不上传则展示占位示意模型
+                支持 30 MB 以内的 .glb 或 .gltf 单文件。请将纹理和缓冲区嵌入模型文件。
               </div>
             </template>
           </el-upload>
         </el-form-item>
 
+        <el-form-item label="知识讲义" for="model-lecture" required>
+          <LectureUpload v-model="lectureFile" :disabled="submitting" />
+        </el-form-item>
+
         <el-form-item>
           <el-button type="primary" :loading="submitting" @click="onSubmit">创建</el-button>
-          <el-button @click="resetForm">重置</el-button>
+          <el-button :disabled="submitting" @click="resetForm">重置</el-button>
         </el-form-item>
       </el-form>
     </div>
@@ -80,6 +84,7 @@
 import { ref, reactive } from 'vue';
 import { useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
+import LectureUpload from '../components/LectureUpload.vue';
 import { createModel } from '../api/model';
 import { SUBJECTS } from '../utils/constants';
 
@@ -91,6 +96,7 @@ const formRef = ref(null);
 const uploadRef = ref(null);
 const submitting = ref(false);
 const modelFile = ref(null);
+const lectureFile = ref(null);
 const fileList = ref([]);
 
 const form = reactive({
@@ -98,7 +104,6 @@ const form = reactive({
   subject: '',
   grade: '',
   prompt_text: '',
-  modelFile: '',
 });
 
 // 名称校验：去除首尾空格后不能为空（覆盖全空格场景）
@@ -149,37 +154,34 @@ function resetForm() {
   form.grade = '';
   form.prompt_text = '';
   modelFile.value = null;
+  lectureFile.value = null;
   fileList.value = [];
   formRef.value?.clearValidate();
 }
 
 async function onSubmit() {
-  if (!formRef.value) return;
+  if (!formRef.value || submitting.value) return;
   try {
     await formRef.value.validate();
   } catch (e) {
     return; // 校验未通过，表单已标红提示
   }
 
+  if (!modelFile.value || !lectureFile.value) {
+    ElMessage.warning(!modelFile.value ? '请上传 3D 模型文件' : '请上传模型知识讲义');
+    return;
+  }
+
   submitting.value = true;
   try {
-    let res;
-    if (modelFile.value) {
-      const formData = new FormData();
-      formData.append('file', modelFile.value, modelFile.value.name);
-      formData.append('name', form.name.trim());
-      formData.append('subject', form.subject);
-      if (form.grade) formData.append('grade', form.grade);
-      if (form.prompt_text) formData.append('prompt_text', form.prompt_text);
-      res = await createModel(formData);
-    } else {
-      res = await createModel({
-        name: form.name.trim(),
-        subject: form.subject,
-        grade: form.grade,
-        prompt_text: form.prompt_text,
-      });
-    }
+    const formData = new FormData();
+    formData.append('file', modelFile.value);
+    formData.append('lecture', lectureFile.value);
+    formData.append('name', form.name.trim());
+    formData.append('subject', form.subject);
+    if (form.grade) formData.append('grade', form.grade);
+    if (form.prompt_text) formData.append('prompt_text', form.prompt_text);
+    const res = await createModel(formData);
     ElMessage.success('创建成功');
     router.push(`/models/${res.data.model_id}`);
   } catch (e) {
