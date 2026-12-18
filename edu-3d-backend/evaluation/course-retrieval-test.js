@@ -78,9 +78,10 @@ test('模型讲解保持模型可见权限，且只引用当前模型的教师�
     answer: (question, options) => answerQuestion(question, {
       ...options,
       complete: async ({ messages }) => {
-        assert.match(messages[0].content, /讲义说明组件甲连接主体/);
-        assert.doesNotMatch(messages[0].content, /组件乙|生成描述不是讲义|标注内容不构成讲义引用|逐层沉积/);
-        assert.match(messages[1].content, /组件甲有什么作用/);
+        const { question, evidence } = JSON.parse(messages[1].content);
+        assert.match(evidence[0].text, /讲义说明组件甲连接主体/);
+        assert.doesNotMatch(messages.map(message => message.content).join('\n'), /组件乙|生成描述不是讲义|标注内容不构成讲义引用|逐层沉积/);
+        assert.match(question, /组件甲有什么作用/);
         return { content: '{"status":"answered","answer":"有依据的讲解","refs":["M1"]}' };
       },
     }),

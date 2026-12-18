@@ -33,6 +33,7 @@ async function chatComplete({
   try {
     const res = await fetch(`${config.deepseek.baseUrl}/chat/completions`, {
       method: 'POST',
+      redirect: 'error',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${apiKey}`,
@@ -48,19 +49,19 @@ async function chatComplete({
       signal: signal ? AbortSignal.any([signal, controller.signal]) : controller.signal,
     });
 
-    const json = await res.json().catch(() => ({}));
     signal?.throwIfAborted();
     controller.signal.throwIfAborted();
     if (!res.ok) {
-      const err = new Error(
-        json.error?.message || `DeepSeek API 调用失败 (HTTP ${res.status})`
-      );
+      await res.body?.cancel().catch(() => {});
+      const err = new Error(`DeepSeek API 调用失败 (HTTP ${res.status})`);
       // 保留 401/429 原始语义，其余网关联调失败统一记 502
       err.status = res.status === 401 || res.status === 429 ? res.status : 502;
       err.upstreamStatus = res.status;
-      err.apiError = json.error || null;
       throw err;
     }
+    const json = await res.json().catch(() => ({}));
+    signal?.throwIfAborted();
+    controller.signal.throwIfAborted();
     return {
       model: json.model ?? model,
       content: json.choices?.[0]?.message?.content ?? '',

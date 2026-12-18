@@ -46,7 +46,7 @@ if (process.env.NODE_ENV !== 'production') {
   );
 }
 
-// 请求日志中间件：记录方法、路径、请求参数、用户、状态码与耗时
+// 只记录路由模板和运行元数据，不写入浏览器提交的 URL、查询或正文。
 function requestLogger(req, res, next) {
   const start = Date.now();
   const reqId = `req-${Math.random().toString(36).slice(2, 10)}`;
@@ -55,9 +55,8 @@ function requestLogger(req, res, next) {
   res.on('finish', () => {
     const duration = Date.now() - start;
     const userId = req.user?.user_id || '-';
-    const query = JSON.stringify(req.query || {});
     logger.info(
-      `${reqId} ${req.method} ${req.originalUrl} query=${query} userId=${userId} status=${res.statusCode} duration=${duration}ms`
+      JSON.stringify({ reqId, method: req.method, route: req.route?.path || null, userId, status: res.statusCode, duration })
     );
   });
   next();

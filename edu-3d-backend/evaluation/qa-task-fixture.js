@@ -24,10 +24,8 @@ async function withQaFixture(work, { modelDelay = 450, timeout = 1600, selectAns
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
     const { messages } = JSON.parse(Buffer.concat(chunks));
-    const question = messages.at(-1).content;
+    const { question, evidence: sources } = JSON.parse(messages.at(-1).content);
     counters.set(question, (counters.get(question) || 0) + 1);
-    const sourceBlock = messages[0].content.split('资料（JSON）\n')[1].split('\n只输出一个 JSON 对象')[0];
-    const sources = JSON.parse(sourceBlock);
     const source = sources.find((entry) => entry.id === 'K4') || sources[0];
     const status = question.includes('拒答') ? 'content_filter' : 'stop';
     const response = {

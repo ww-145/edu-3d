@@ -42,6 +42,8 @@ const statusLabels = {
 };
 const retrievalLabels = { hybrid: '混合检索', lecture: '模型讲义', web: '联网检索' };
 const webSearchLabels = {
+  review: '网络资料已用于本次回答，等待教师核对。',
+  found: '已找到相关网络资料。本次回答没有可保存的网络引用。',
   unsupported: '未识别到可联网搜索的建模关键词。',
   empty: '联网搜索没有找到符合条件的资料。',
   unavailable: '联网搜索暂时不可用，已尝试检索现有知识库。',

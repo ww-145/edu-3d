@@ -1,7 +1,10 @@
 const express = require('express');
 const { validateQa } = require('../middleware/validateQa');
+const { limitQa } = require('../middleware/qaRateLimit');
 const tasks = require('../models/qaTaskModel');
 const service = require('../services/qaTaskService');
+const { requireTeacher } = require('../middleware/auth');
+const logger = require('../middleware/logger');
 
 const router = express.Router();
 const uuid = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i;
@@ -19,9 +22,14 @@ router.param('id', (req, res, next, id) => {
   next();
 });
 
-router.post('/qa/tasks', validateQa, handle(async (req, res) => {
-  const { question, requestKey, searchWeb = false } = req.body;
+function validateRequestKey(req, res, next) {
+  const { requestKey } = req.body;
   if (typeof requestKey !== 'string' || !uuid.test(requestKey)) return failure(res, 400, '提交编号无效');
+  return next();
+}
+
+router.post('/qa/tasks', validateQa, validateRequestKey, limitQa, handle(async (req, res) => {
+  const { question, requestKey, searchWeb = false } = req.body;
   const { task, created } = await service.start(req.user.user_id, requestKey.toLowerCase(), question, searchWeb);
   return reply(res, created ? 202 : 200, task);
 }));
@@ -40,6 +48,19 @@ router.get('/qa/tasks/:id', handle(async (req, res) => {
 router.post('/qa/tasks/:id/cancel', handle(async (req, res) => {
   const task = await service.cancel(req.params.id, req.user.user_id);
   return task ? reply(res, 200, task) : failure(res, 404, '找不到这条答疑任务');
+}));
+
+router.post('/qa/tasks/:id/sources', requireTeacher, handle(async (req, res) => {
+  const { confirm, sourceIds } = req.body || {};
+  if (confirm !== true || !Array.isArray(sourceIds) || !sourceIds.length || sourceIds.length > 3
+    || sourceIds.some(id => typeof id !== 'string' || !/^W(?:zh|en)-[1-9]\d{0,15}$/.test(id))
+    || new Set(sourceIds).size !== sourceIds.length) {
+    return failure(res, 400, '请先核对来源并确认保存');
+  }
+  const { task, written } = await tasks.approveSources(req.params.id, req.user.user_id, sourceIds);
+  logger.info(JSON.stringify({ event: 'web_sources_approved', requestId: req.reqId,
+    userId: req.user.user_id, taskId: task.task_id, count: sourceIds.length, written }));
+  return reply(res, 200, task);
 }));
 
 router.put('/qa/tasks/:id/note', handle(async (req, res) => {

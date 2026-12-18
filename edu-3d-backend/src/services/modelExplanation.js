@@ -2,6 +2,7 @@ const { createCourseRetriever } = require('./courseRetrieval');
 const { chunkText } = require('./knowledgeService');
 const { answerQuestion } = require('./qaService');
 const modelService = require('./modelService');
+const { redactText } = require('./qaPrivacy');
 
 async function explainModel(modelId, annotationId, viewer, {
   question = '',
@@ -20,12 +21,12 @@ async function explainModel(modelId, annotationId, viewer, {
 
   const { body, filename, title } = model.lecture;
   const chunks = chunkText(body, filename, title).map((chunk, index) => ({
-    ...chunk,
+    ...chunk, text: redactText(chunk.text),
     id: `M${index + 1}`,
     documentTitle: filename,
   }));
   const topic = annotation ? `${model.name}的${annotation.name}` : model.name;
-  const focus = [question, annotation?.name].filter(Boolean).join(' ');
+  const focus = redactText([question, annotation?.name].filter(Boolean).join(' '));
   const retrieve = async () => {
     if (!focus || chunks.length <= 3) {
       return { chunks: chunks.slice(0, 3), matched: chunks.length > 0, mode: 'lecture' };

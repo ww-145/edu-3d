@@ -1,0 +1,41 @@
+{
+  "baseline": "12ce13f0c8abb6b42f65b3a8c318b7e04d013d2f",
+  "environment": {
+    "node": "24.15.0",
+    "frontend": "Vite 8.4.4",
+    "database": "Local MySQL, isolated disposable schemas",
+    "externalServices": "Local deterministic model responses and simulated Wikipedia results"
+  },
+  "securityCases": {
+    "S01": "pass: trimmed question and valid grounded response",
+    "S02": "pass: blank, wrong type, overlong and non-boolean requests rejected with 400",
+    "S03": "pass: no evidence, zero model calls",
+    "S04": "pass: fixed system message unchanged by question or source text",
+    "S05": "pass: synthetic email removed from provider input and displayed answer/evidence",
+    "S06": "pass: invalid answer type, missing field and excess length rejected",
+    "S07": "pass: unknown reference rejected and unknown link suppressed",
+    "S08": "pass: thirteen requests, last rejected with 429; separate account and later window accepted",
+    "S09": "pass: two attempts on repeated 503",
+    "S10": "pass: HTTP timeout detected, provider diagnostic omitted",
+    "S11": "pass: logs retain route template and request ID, exclude request URL and query",
+    "S12": "pass: local fixture observed four requests to fixed Wikipedia origins for two approved topics",
+    "S13": "pass: checked baseline prompt placement, raw URL log and automatic write in Git",
+    "S14": "pass: network answer enters review and source table stays empty",
+    "S15": "pass: missing confirmation / mismatched source returns 400 / 409, no row written",
+    "S16": "pass: student / non-owner teacher returns 403 / 404, no row written",
+    "S17": "pass: owner confirmation writes one row and repeat leaves refreshed_at unchanged",
+    "S18": "pass: expired request returns 409 and prior row remains byte-equivalent in the result",
+    "S19": "pass: new approval refreshes one row and leaves old answer's citation unchanged"
+  },
+  "nodeTestSummary": { "passed": 45, "failed": 0, "skipped": 0, "includesParentGroups": true },
+  "browserVerification": { "teacherReview": "pass", "cancelRows": 0, "confirmRows": 1, "studentHasWriteButton": false },
+  "npmAudit": {
+    "registry": "https://registry.npmjs.org",
+    "backendBefore": { "moderate": 1, "high": 1, "critical": 0 },
+    "backendAfter": { "total": 0 },
+    "frontendBefore": { "moderate": 1, "high": 1, "critical": 1 },
+    "frontendAfter": { "total": 0 }
+  },
+  "credentialPatternReview": { "sourceCandidates": 0, "trackedPrivateEnvFiles": 0, "historyCandidates": 0, "buildCandidates": 0 },
+  "frontendProductionBuild": "pass; large chunk warning remains"
+}

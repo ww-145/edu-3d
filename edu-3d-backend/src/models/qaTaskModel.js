@@ -1,4 +1,5 @@
 const { pool } = require('./db');
+const { isWebSource, saveSources } = require('./modelingKnowledge');
 
 const RETENTION_DAYS = 7;
 const STALE_MINUTES = 3;
@@ -78,6 +79,46 @@ async function list(userId) {
   return rows;
 }
 
+async function approveSources(id, userId, sourceIds) {
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [[row]] = await connection.execute(
+      `SELECT ${columns} FROM qa_tasks WHERE task_id = ? AND user_id = ? FOR UPDATE`, [id, userId]
+    );
+    const task = decode(row);
+    if (!task) throw Object.assign(new Error('找不到这条答疑任务'), { status: 404 });
+    const review = task.result?.webSearch;
+    const expected = review?.reviewIds;
+    if (task.state !== 'succeeded' || !task.search_web || !Array.isArray(expected) || expected.length !== sourceIds.length
+      || !sourceIds.every(sourceId => expected.includes(sourceId))) {
+      throw Object.assign(new Error('资料与本次待确认的引用不一致'), { status: 409 });
+    }
+    if (review.status === 'saved') {
+      await connection.commit();
+      return { task, written: false };
+    }
+    if (review.status !== 'review' || !Number.isFinite(review.reviewUntil) || Date.now() >= review.reviewUntil) {
+      throw Object.assign(new Error('资料确认已过期，请重新发起联网答疑'), { status: 409 });
+    }
+    const sources = task.result.sources.filter(source => sourceIds.includes(source.id) && isWebSource(source));
+    if (sources.length !== sourceIds.length) {
+      throw Object.assign(new Error('存在无效的资料引用，请重新发起联网答疑'), { status: 409 });
+    }
+    await saveSources(sources, connection);
+    const result = { ...task.result, webSearch: { ...review, status: 'saved', saved: sources.length } };
+    await connection.execute('UPDATE qa_tasks SET result_json = ? WHERE task_id = ? AND user_id = ?',
+      [JSON.stringify(result), id, userId]);
+    await connection.commit();
+    return { task: { ...task, result }, written: true };
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
 async function claim(id, userId) {
   const [update] = await pool.execute(
     "UPDATE qa_tasks SET state = 'running' WHERE task_id = ? AND user_id = ? AND state = 'queued'",
@@ -132,4 +173,4 @@ async function cleanup() {
   `);
 }
 
-module.exports = { initQaTasks, create, get, list, claim, finish, cancel, saveNote, remove, recoverStale, cleanup };
+module.exports = { initQaTasks, create, get, list, approveSources, claim, finish, cancel, saveNote, remove, recoverStale, cleanup };

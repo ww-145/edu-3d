@@ -17,7 +17,8 @@ function errorHandler(err, req, res, next) {
   const message = err.status ? err.message : '数据加载失败，请稍后重试';
 
   logger.error(
-    `${req.reqId || '-'} ${req.method} ${req.originalUrl} Error: ${err.code || err.name} userId=${req.user?.user_id || '-'}`
+    JSON.stringify({ reqId: req.reqId, method: req.method, route: req.route?.path || null,
+      error: err.code || err.name, userId: req.user?.user_id, status })
   );
 
   res.status(status).json({

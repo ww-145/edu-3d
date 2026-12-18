@@ -13,9 +13,9 @@
             :disabled="submitting" @keydown.enter.exact.prevent="submit" />
           <label class="web-choice">
             <input v-model="searchWeb" type="checkbox" :disabled="submitting" aria-describedby="qa-search-help" />
-            联网搜索并更新知识库
+            联网搜索
           </label>
-          <p id="qa-search-help" class="search-help">启用后，Agent 会用建模关键词搜索维基百科，并保存相关摘要和出处供后续引用。</p>
+          <p id="qa-search-help" class="search-help">使用建模关键词搜索维基百科。本次引用的网络资料经教师确认后可纳入共享知识库。</p>
           <div class="actions">
             <el-button type="primary" native-type="submit" :loading="submitting" :disabled="!canSubmit">提交问题</el-button>
           </div>
@@ -37,6 +37,7 @@
             <KnowledgeAnswer v-if="task.result" :result="task.result" />
             <p v-else class="notice" role="status">{{ taskMessage }}</p>
             <div class="actions followup">
+              <el-button v-if="user.isTeacher && reviewSources.length" :disabled="acting" @click="approveSources">核对并保存网络资料</el-button>
               <el-button :loading="submitting" @click="submitTask(task.question, Boolean(task.search_web))">重新生成</el-button>
               <el-button v-if="task.result?.answer && task.result.status === 'answered'" @click="copyToNote">用回答起草笔记</el-button>
               <el-button @click="question = task.question">修改问题</el-button>
@@ -69,12 +70,12 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, h, onBeforeUnmount, onMounted, ref } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { useRoute, useRouter } from 'vue-router';
 import { useUserStore } from '../stores/user';
 import {
-  cancelQaTask, deleteQaTask, listQaTasks, readQaTask, saveQaNote, startQaTask,
+  approveQaSources, cancelQaTask, deleteQaTask, listQaTasks, readQaTask, saveQaNote, startQaTask,
 } from '../api/qa';
 import KnowledgeAnswer from '../components/KnowledgeAnswer.vue';
 
@@ -103,6 +104,11 @@ const storageKey = `edu3d:qa:submission:${user.user.user_id}`;
 const canSubmit = computed(() => question.value.trim() && !submitting.value
   && !history.value.some((item) => isActive(item.state) && item.question === question.value.trim()
     && Boolean(item.search_web) === searchWeb.value));
+const reviewSources = computed(() => {
+  const result = task.value?.result;
+  if (result?.webSearch?.status !== 'review') return [];
+  return result.sources.filter(source => result.webSearch.reviewIds.includes(source.id));
+});
 const taskMessage = computed(() => task.value.state === 'cancelled'
   ? '任务已取消。你可以重新生成或手动整理笔记。'
   : task.value.error === 'interrupted' ? '上次处理已中断。请重新生成，或先保存待核对的笔记。'
@@ -224,6 +230,27 @@ async function save() {
   }
 }
 
+async function approveSources() {
+  if (acting.value || !reviewSources.value.length) return;
+  const id = task.value.task_id;
+  const sources = reviewSources.value;
+  acting.value = true;
+  try {
+    await ElMessageBox.confirm(h('div', { class: 'source-review' }, [
+      h('p', `确认后将保存以下 ${sources.length} 条资料。若已有相同来源，其摘要会被更新，之后的答疑可引用。`),
+      h('ul', sources.map(source => h('li', [
+        h('strong', `${source.title} · ${source.id}`), h('p', source.url), h('p', source.text),
+      ]))),
+    ]), '核对网络资料', { type: 'warning', confirmButtonText: '确认保存', cancelButtonText: '取消' });
+    const { data } = await approveQaSources(id, sources.map(source => source.id));
+    if (id === selectedId.value) showTask(data);
+  } catch (error) {
+    if (error instanceof Error && !error.response && id === selectedId.value) await poll(id, epoch);
+  } finally {
+    acting.value = false;
+  }
+}
+
 async function remove() {
   if (acting.value || !task.value) return;
   const id = task.value.task_id;
@@ -295,5 +322,8 @@ label { font-weight: 600; }
 .history-item { display: grid; text-align: left; width: 100%; padding: 10px; gap: 4px; margin-top: 8px; border: 1px solid #e0e5ef; background: white; border-radius: 8px; font: inherit; cursor: pointer; overflow-wrap: anywhere; }
 .history-item[aria-current] { border-color: var(--edu-primary); background: var(--edu-primary-light-9); }
 .history-item small { color: #606266; }
+:global(.source-review) { max-height: 42vh; overflow: auto; overflow-wrap: anywhere; }
+:global(.source-review ul) { padding-left: 1.25em; }
+:global(.source-review li) { margin-top: 10px; }
 @media (max-width: 760px) { .qa-grid { grid-template-columns: 1fr; } }
 </style>

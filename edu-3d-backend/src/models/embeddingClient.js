@@ -1,4 +1,5 @@
 const { embedding } = require('../config/qa');
+const { redactText } = require('../services/qaPrivacy');
 
 async function embedTexts(input, { query = false, signal } = {}) {
   const host = new URL(embedding.url);
@@ -6,9 +7,10 @@ async function embedTexts(input, { query = false, signal } = {}) {
     || !['http:', 'https:'].includes(host.protocol)) {
     throw new Error('Embedding endpoint must be local');
   }
+  const clean = input.map(redactText);
   const inputs = query && embedding.model.startsWith('qwen3-embedding')
-    ? input.map((text) => `Instruct: Retrieve course passages that answer the question.\nQuery: ${text}`)
-    : input;
+    ? clean.map((text) => `Instruct: Retrieve course passages that answer the question.\nQuery: ${text}`)
+    : clean;
   const timeout = AbortSignal.timeout(embedding.timeoutMs);
   const response = await fetch(new URL('/api/embed', host), {
     method: 'POST',

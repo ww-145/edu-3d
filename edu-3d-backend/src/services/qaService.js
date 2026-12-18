@@ -4,8 +4,11 @@ const qa = require('../config/qa');
 const { search } = require('./ragService');
 const { buildMessages } = require('./promptService');
 const { chatComplete } = require('../models/llmClient');
+const { redactText } = require('./qaPrivacy');
+const { isWebSource } = require('../models/modelingKnowledge');
 
 function parseAnswer(raw, chunks) {
+  if (typeof raw !== 'string' || raw.length > 12000) return { issue: 'invalid_schema' };
   let item;
   try {
     item = JSON.parse(raw.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, '$1'));
@@ -13,8 +16,9 @@ function parseAnswer(raw, chunks) {
     return { issue: 'invalid_json' };
   }
   if (!['answered', 'clarify', 'no_evidence'].includes(item?.status)
-    || typeof item.answer !== 'string' || !item.answer.trim()
-    || !Array.isArray(item.refs)) {
+    || typeof item.answer !== 'string' || !item.answer.trim() || item.answer.length > 2400
+    || !Array.isArray(item.refs) || item.refs.length > qa.retrieval.limit * 2
+    || item.refs.some(id => typeof id !== 'string')) {
     return { issue: 'invalid_schema' };
   }
   const available = new Map(chunks.map((chunk) => [chunk.id, chunk]));
@@ -25,10 +29,11 @@ function parseAnswer(raw, chunks) {
     return { issue: 'invalid_refs' };
   }
   const sources = ids.map((id) => {
-    const { title, source, text, documentTitle, url } = available.get(id);
-    return { id, title, source, text, ...(documentTitle && { documentTitle }), ...(url && { url }) };
+    const chunk = available.get(id);
+    const { title, source, text, documentTitle, url } = chunk;
+    return { id, title, source, text, ...(documentTitle && { documentTitle }), ...(isWebSource(chunk) && { url }) };
   });
-  return { status: item.status, answer: item.answer.trim(), refs: ids, sources };
+  return { status: item.status, answer: redactText(item.answer.trim()), refs: ids, sources };
 }
 
 async function answerQuestion(question, {
@@ -41,7 +46,8 @@ async function answerQuestion(question, {
 } = {}) {
   const start = performance.now();
   signal?.throwIfAborted();
-  const retrieval = await retrieve(question, qa.retrieval.limit, qa.retrieval.threshold);
+  const safeQuestion = redactText(question);
+  const retrieval = await retrieve(safeQuestion, qa.retrieval.limit, qa.retrieval.threshold);
   signal?.throwIfAborted();
   const trace = {
     id: randomUUID(),
@@ -84,9 +90,14 @@ async function answerQuestion(question, {
     });
   }
 
-  const messages = buildMessages({ question, chunks: retrieval.chunks, version });
+  const chunks = retrieval.chunks.map(chunk => ({ ...chunk,
+    text: redactText(chunk.text),
+    title: redactText(chunk.title || ''),
+    ...(chunk.documentTitle && { documentTitle: redactText(chunk.documentTitle) }),
+  }));
+  const messages = buildMessages({ question: safeQuestion, chunks, version });
   context = messages[0].content;
-  trace.promptChars = context.length;
+  trace.promptChars = messages.reduce((total, message) => total + message.content.length, 0);
   trace.stage = 'model';
   const modelStart = performance.now();
   trace.attempts = [];
@@ -124,7 +135,7 @@ async function answerQuestion(question, {
     trace.issue = 'model_refused';
     return finish({ status: 'model_refused', answer: '模型未能处理这道问题。可以换一种问法，或整理笔记后请老师核对。' });
   }
-  const checked = output.finishReason === 'length' ? { issue: 'truncated' } : parseAnswer(output.content, retrieval.chunks);
+  const checked = output.finishReason === 'length' ? { issue: 'truncated' } : parseAnswer(output.content, chunks);
   if (checked.issue) {
     trace.stage = 'validation';
     trace.issue = checked.issue;

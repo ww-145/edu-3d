@@ -21,6 +21,10 @@ export function cancelQaTask(id) {
   return request.post(`${tasks}/${encodeURIComponent(id)}/cancel`);
 }
 
+export function approveQaSources(id, sourceIds) {
+  return request.post(`${tasks}/${encodeURIComponent(id)}/sources`, { confirm: true, sourceIds });
+}
+
 export function saveQaNote(id, note) {
   return request.put(`${tasks}/${encodeURIComponent(id)}/note`, { note });
 }

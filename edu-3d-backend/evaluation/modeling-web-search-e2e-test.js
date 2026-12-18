@@ -4,7 +4,7 @@ const { setTimeout: delay } = require('node:timers/promises');
 const { test } = require('node:test');
 const { withQaFixture } = require('./qa-task-fixture');
 
-test('建模 Agent 保存、刷新并复用网络资料，关闭旧上传接口', async (t) => withQaFixture(async ({ url, pool, taskModel }) => {
+test('建模 Agent 搜索、经教师确认后刷新并复用网络资料', async (t) => withQaFixture(async ({ url, pool, taskModel }) => {
   const originalFetch = globalThis.fetch;
   const queries = [];
   let round = 1;
@@ -66,11 +66,15 @@ test('建模 Agent 保存、刷新并复用网络资料，关闭旧上传接口'
   const title = '细分曲面是什么？账号标记 TEST-123';
   const first = await completeTask(title, true);
   assert.deepEqual(queries.sort(), ['subdivision surface', '细分曲面'].sort());
-  assert.deepEqual(first.result.webSearch, { status: 'saved', saved: 1 });
+  assert.equal(first.result.webSearch.status, 'review');
+  assert.deepEqual(first.result.webSearch.reviewIds, ['Wzh-81']);
   assert.equal(first.result.sources[0].id, 'Wzh-81');
   assert.match(first.result.sources[0].url, /^https:\/\/zh\.wikipedia\.org\/wiki\//);
   assert.match(first.result.sources[0].text, /版本 1/);
   assert.doesNotMatch(first.result.sources[0].text, /<span/);
+  assert.equal((await pool.query('SELECT source_id FROM modeling_web_sources'))[0].length, 0);
+  const approved = await request('/qa/tasks/' + first.task_id + '/sources', { sourceIds: ['Wzh-81'], confirm: true });
+  assert.equal(approved.result.webSearch.status, 'saved');
 
   const local = await completeTask('细分曲面原理是什么？', false);
   assert.equal(local.result.sources[0].id, 'Wzh-81');
@@ -82,6 +86,7 @@ test('建模 Agent 保存、刷新并复用网络资料，关闭旧上传接口'
   round = 2;
   const refreshed = await completeTask('请解释细分曲面。', true);
   assert.match(refreshed.result.sources[0].text, /版本 2/);
+  await request('/qa/tasks/' + refreshed.task_id + '/sources', { sourceIds: ['Wzh-81'], confirm: true });
   const [rows] = await pool.query('SELECT source_id, excerpt FROM modeling_web_sources');
   assert.equal(rows.length, 1);
   assert.equal(rows[0].source_id, 'Wzh-81');
