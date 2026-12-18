@@ -5,8 +5,8 @@ import request from './request';
 // 提问：后端检索知识库并调用 DeepSeek 回答（耗时可能较长）
 const tasks = '/qa/tasks';
 
-export function startQaTask(question, requestKey) {
-  return request.post(tasks, { question, requestKey });
+export function startQaTask(question, requestKey, searchWeb = false) {
+  return request.post(tasks, { question, requestKey, searchWeb });
 }
 
 export function listQaTasks() {

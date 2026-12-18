@@ -19,9 +19,9 @@ import NavBar from './components/NavBar.vue';
 }
 
 body {
-  font-family: 'PingFang SC', 'Microsoft YaHei', -apple-system, sans-serif;
+  font-family: 'Segoe UI Variable Text', 'PingFang SC', 'Microsoft YaHei', -apple-system, sans-serif;
   background: var(--edu-page-bg);
-  color: #303133;
+  color: var(--edu-ink);
 }
 
 .app-shell {
@@ -33,8 +33,8 @@ body {
 .app-main {
   flex: 1;
   width: 100%;
-  max-width: 1200px;
+  max-width: var(--edu-content-width);
   margin: 0 auto;
-  padding: 24px 16px;
+  padding: clamp(16px, 2.1vw, 28px) clamp(14px, 3vw, 32px) 28px;
 }
 </style>

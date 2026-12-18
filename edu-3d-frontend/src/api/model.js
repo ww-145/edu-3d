@@ -1,12 +1,24 @@
 import request from './request';
 
+const annotationOptions = {
+  missingRouteMessage: '当前后端未加载标注接口，请在 edu-3d-github/edu-3d-backend 中重启服务后重试。',
+};
+
 // 模型相关接口
-export function getModels(params) {
-  return request.get('/models', { params });
+export function getModels(params, options) {
+  return request.get('/models', { ...options, params });
 }
 
-export function getModelById(id) {
-  return request.get(`/models/${id}`);
+export function getModelById(id, options) {
+  return request.get(`/models/${id}`, options);
+}
+
+export function addModelAnnotation(id, data) {
+  return request.post(`/models/${id}/annotations`, data, annotationOptions);
+}
+
+export function deleteModelAnnotation(id, annotationId) {
+  return request.delete(`/models/${id}/annotations/${annotationId}`, annotationOptions);
 }
 
 export function createModel(data) {

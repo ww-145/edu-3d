@@ -25,8 +25,8 @@ function parseAnswer(raw, chunks) {
     return { issue: 'invalid_refs' };
   }
   const sources = ids.map((id) => {
-    const { title, source, text, documentTitle } = available.get(id);
-    return { id, title, source, text, ...(documentTitle && { documentTitle }) };
+    const { title, source, text, documentTitle, url } = available.get(id);
+    return { id, title, source, text, ...(documentTitle && { documentTitle }), ...(url && { url }) };
   });
   return { status: item.status, answer: item.answer.trim(), refs: ids, sources };
 }

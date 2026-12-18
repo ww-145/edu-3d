@@ -1,8 +1,8 @@
 <template>
   <section class="auth-page">
     <div class="auth-intro">
-      <span class="auth-logo" aria-hidden="true">3D</span>
-      <h1>3D 教学模型系统</h1>
+      <img :src="brandLogo" class="auth-logo" alt="启形 3D" width="600" height="200" />
+      <h1>3D 教学工作台</h1>
       <p>教师创建和管理教学模型，学生在模型库中探索结构、查看讲解并提问。</p>
     </div>
     <div class="auth-panel">
@@ -45,6 +45,7 @@
 import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useUserStore } from '../stores/user';
+import brandLogo from '../assets/qixing-logo.webp';
 
 const route = useRoute();
 const router = useRouter();
@@ -91,9 +92,10 @@ async function submit() {
   display: grid;
   grid-template-columns: 1fr 1fr;
   max-width: 860px;
-  margin: clamp(24px, 8vh, 96px) auto 32px;
+  margin: clamp(10px, 5vh, 64px) auto 24px;
   overflow: hidden;
-  background: white;
+  background: var(--edu-surface);
+  border: 1px solid var(--edu-line);
   border-radius: 20px;
   box-shadow: 0 16px 56px rgba(44, 59, 113, 0.13);
 }
@@ -103,21 +105,17 @@ async function submit() {
   flex-direction: column;
   justify-content: center;
   gap: 18px;
-  color: white;
-  background: linear-gradient(145deg, #3349b7, #502988);
+  color: var(--edu-ink);
+  background: linear-gradient(145deg, #f5f1e6, #e5effb 75%, #e3f3ed);
 }
 .auth-logo {
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  border: 1px solid rgba(255, 255, 255, 0.55);
-  border-radius: 16px;
-  font-size: 22px;
-  font-weight: 700;
+  display: block;
+  width: min(190px, 100%);
+  height: auto;
+  mix-blend-mode: multiply;
 }
 .auth-intro h1 { font-size: clamp(25px, 4vw, 38px); }
-.auth-intro p { line-height: 1.7; }
+.auth-intro p { line-height: 1.7; color: var(--edu-muted); }
 .auth-panel h2 { margin-bottom: 22px; }
 .auth-form, .auth-form > label { display: grid; gap: 8px; }
 .auth-form { gap: 16px; }

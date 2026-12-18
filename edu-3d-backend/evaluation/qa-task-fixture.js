@@ -68,7 +68,7 @@ async function withQaFixture(work, { modelDelay = 450, timeout = 1600, selectAns
       ) CHARACTER SET utf8mb4
     `);
     await require('../src/services/userService').initSessions();
-    await require('../src/services/courseDocuments').initCourseDocuments();
+    await require('../src/models/modelingKnowledge').initModelingKnowledge();
     const taskModel = require('../src/models/qaTaskModel');
     await taskModel.initQaTasks();
     api = http.createServer(require('../src/app'));

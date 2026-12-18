@@ -43,7 +43,7 @@ async function queryList({ subject, keyword, page, pageSize, viewer }) {
   const total = countRows[0].total;
 
   const listSql = `
-    SELECT model_id, name, subject, grade, audit_status, created_at
+    SELECT model_id, name, subject, grade, audit_status, created_at, updated_at, model_path
     FROM models ${where}
     ORDER BY created_at DESC, model_id DESC
     LIMIT ? OFFSET ?

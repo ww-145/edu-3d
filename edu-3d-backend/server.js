@@ -3,8 +3,9 @@ const app = require('./src/app');
 const config = require('./src/config');
 const { testConnection } = require('./src/models/db');
 const { initSessions } = require('./src/services/userService');
-const { initCourseDocuments } = require('./src/services/courseDocuments');
+const { initModelingKnowledge } = require('./src/models/modelingKnowledge');
 const { initModelLectures } = require('./src/models/modelModel');
+const { initAnnotationPositions } = require('./src/models/annotationModel');
 const qaTasks = require('./src/models/qaTaskModel');
 const logger = require('./src/middleware/logger');
 
@@ -14,8 +15,9 @@ async function start() {
   try {
     await testConnection();
     await initSessions();
-    await initCourseDocuments();
+    await initModelingKnowledge();
     await initModelLectures();
+    await initAnnotationPositions();
     await qaTasks.initQaTasks();
     await qaTasks.cleanup();
     setInterval(() => qaTasks.cleanup().catch((err) => logger.error(`答疑任务清理失败: ${err.code || err.name}`)), 3600000).unref();

@@ -7,6 +7,7 @@ USE edu_3d;
 -- 重置表（保持脚本可重复执行）
 DROP TABLE IF EXISTS user_sessions;
 DROP TABLE IF EXISTS knowledge_documents;
+DROP TABLE IF EXISTS modeling_web_sources;
 DROP TABLE IF EXISTS qa_tasks;
 DROP TABLE IF EXISTS annotations;
 DROP TABLE IF EXISTS models;
@@ -48,9 +49,9 @@ CREATE TABLE annotations (
   anno_id VARCHAR(32) PRIMARY KEY COMMENT '标注ID',
   model_id VARCHAR(32) NOT NULL COMMENT '所属模型ID',
   name VARCHAR(50) NOT NULL COMMENT '部位名称',
-  position_x FLOAT NOT NULL DEFAULT 0 COMMENT 'X坐标',
-  position_y FLOAT NOT NULL DEFAULT 0 COMMENT 'Y坐标',
-  position_z FLOAT NOT NULL DEFAULT 0 COMMENT 'Z坐标',
+  position_x FLOAT NULL DEFAULT NULL COMMENT 'X坐标',
+  position_y FLOAT NULL DEFAULT NULL COMMENT 'Y坐标',
+  position_z FLOAT NULL DEFAULT NULL COMMENT 'Z坐标',
   description TEXT COMMENT '讲解文字',
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_model_id (model_id)

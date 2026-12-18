@@ -11,7 +11,6 @@ const generateRoutes = require('./routes/generateRoutes');
 const qaRoutes = require('./routes/qaRoutes');
 const qaTaskRoutes = require('./routes/qaTaskRoutes');
 const authRoutes = require('./routes/authRoutes');
-const knowledgeRoutes = require('./routes/knowledgeRoutes');
 const { requireUser } = require('./middleware/auth');
 const { canReadModelFile } = require('./models/modelModel');
 
@@ -26,7 +25,7 @@ app.use(logger.requestLogger);
 // 业务路由
 app.use('/api', healthRoutes);
 app.use('/api', authRoutes);
-app.use('/api', requireUser, modelRoutes, generateRoutes, qaRoutes, qaTaskRoutes, knowledgeRoutes);
+app.use('/api', requireUser, modelRoutes, generateRoutes, qaRoutes, qaTaskRoutes);
 
 // 模型文件静态服务（开发阶段存储于本地 storage/models，替代 OSS）
 app.get('/models/:filename', requireUser, async (req, res, next) => {

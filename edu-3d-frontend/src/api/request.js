@@ -15,8 +15,10 @@ request.interceptors.response.use(
     if (error.code === 'ECONNABORTED' || !error.response) {
       ElMessage.error('网络连接失败，请检查网络');
     } else if (error.response) {
-      const data = error.response.data || {};
-      ElMessage.error(data.message || '请求失败，请稍后重试');
+      const { status, data } = error.response;
+      const missingRoute = status === 404 && data?.message === '接口不存在';
+      const message = missingRoute ? error.config?.missingRouteMessage || data.message : data?.message;
+      ElMessage.error(message || '请求失败，请稍后重试');
     }
     return Promise.reject(error);
   }

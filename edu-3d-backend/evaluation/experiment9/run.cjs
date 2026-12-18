@@ -11,7 +11,7 @@ const repo = path.dirname(backend);
 const baseline = 'd712a54d7da5502bb0fd48cc0f80cb7fa5b01838';
 const cases = require('./cases.json');
 const outputDir = path.resolve(process.argv[2] || path.join(__dirname, 'results'));
-const savedVersions = process.argv[3] && path.resolve(process.argv[3]);
+const savedVersions = path.resolve(process.argv[3] || path.join(__dirname, 'recorded-results', 'version-files'));
 const repeated = ['N01', 'S01', 'F01', 'F03', 'F04'];
 const roundChanges = {
   R1: ['src/services/courseRetrieval.js', 'src/services/courseDocuments.js', 'src/services/promptService.js'],
@@ -107,7 +107,7 @@ function prepare(stage, key, url) {
   const root = path.join(target, 'edu-3d-backend');
   const activeChanges = key === 'base' ? [] : key === 'R1' ? roundChanges.R1 : [...roundChanges.R1, ...roundChanges.R2];
   for (const file of activeChanges) {
-    const snapshot = savedVersions ? path.join(savedVersions, key, file) : path.join(backend, file);
+    const snapshot = path.join(savedVersions, key, file);
     const bytes = fs.readFileSync(snapshot);
     fs.writeFileSync(path.join(root, file), bytes);
     const saved = path.join(outputDir, 'version-files', key, file);

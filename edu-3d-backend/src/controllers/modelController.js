@@ -51,6 +51,32 @@ async function getModelById(req, res, next) {
   }
 }
 
+async function addAnnotation(req, res, next) {
+  const { name, description } = req.body || {};
+  const title = typeof name === 'string' ? name.trim() : '';
+  const text = typeof description === 'string' ? description.trim() : '';
+  if (!title || title.length > 50 || !text || text.length > 1600) {
+    return res.status(400).json({ code: 400, message: '部位名称和讲解必填，分别最多输入 50 和 1600 个字符' });
+  }
+  try {
+    const data = await modelService.addAnnotation(req.params.id, req.user.user_id, {
+      name: title, description: text,
+    });
+    res.status(201).json({ code: 0, message: '标注已添加', data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function deleteAnnotation(req, res, next) {
+  try {
+    await modelService.deleteAnnotation(req.params.id, req.user.user_id, req.params.annotationId);
+    res.json({ code: 0, message: '标注已删除' });
+  } catch (err) {
+    next(err);
+  }
+}
+
 // 创建模型
 async function createModel(req, res, next) {
   try {
@@ -128,4 +154,4 @@ async function auditModel(req, res, next) {
   }
 }
 
-module.exports = { getModels, getModelById, createModel, uploadModelFile, auditModel };
+module.exports = { getModels, getModelById, addAnnotation, deleteAnnotation, createModel, uploadModelFile, auditModel };

@@ -44,6 +44,27 @@ async function getModelById(modelId, viewer) {
   return { ...model, lecture, annotations };
 }
 
+async function getOwnedModel(modelId, userId) {
+  const model = await modelModel.findById(modelId);
+  if (!model) throw Object.assign(new Error('模型不存在'), { status: 404 });
+  if (model.user_id !== userId) throw Object.assign(new Error('仅模型创建者可以管理标注'), { status: 403 });
+  return model;
+}
+
+async function addAnnotation(modelId, userId, { name, description }) {
+  const model = await getOwnedModel(modelId, userId);
+  const annotation = { anno_id: randomUUID().replaceAll('-', ''), model_id: model.model_id, name, position: null, description };
+  await annotationModel.create(annotation);
+  return annotation;
+}
+
+async function deleteAnnotation(modelId, userId, annotationId) {
+  await getOwnedModel(modelId, userId);
+  if (!await annotationModel.remove(modelId, annotationId)) {
+    throw Object.assign(new Error('当前模型没有此标注'), { status: 404 });
+  }
+}
+
 async function createModel({ userId, name, subject, grade, promptText, file, lectureFile }) {
   const ext = validateModelAsset(file);
   const lecture = parseModelLecture(lectureFile);
@@ -126,4 +147,4 @@ async function auditModel({ modelId, userId, action, rejectReason }) {
   return modelModel.updateAuditStatus(modelId, 'rejected', rejectReason.trim());
 }
 
-module.exports = { getModelList, getModelById, createModel, updateModelFile, auditModel };
+module.exports = { getModelList, getModelById, addAnnotation, deleteAnnotation, createModel, updateModelFile, auditModel };

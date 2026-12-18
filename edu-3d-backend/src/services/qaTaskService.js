@@ -1,8 +1,7 @@
 const { randomUUID } = require('node:crypto');
 const logger = require('../middleware/logger');
 const tasks = require('../models/qaTaskModel');
-const { searchCourse } = require('./courseRetrieval');
-const { answerQuestion } = require('./qaService');
+const { runModelingAgent } = require('./modelingAgent');
 
 const active = new Map();
 
@@ -14,17 +13,16 @@ async function run(task, userId) {
   try {
     // A cancel can win after the claim but before this process registers its controller.
     if ((await tasks.get(id, userId))?.state !== 'running') return;
-    const { trace, scoredChunks, retrievalReason, ...result } = await answerQuestion(task.question, {
+    const { trace, scoredChunks, retrievalReason, ...result } = await runModelingAgent(task.question, {
       signal: controller.signal,
-      retrieve: (question) => searchCourse(question, { signal: controller.signal }),
-      version: 'course',
+      searchWeb: Boolean(task.search_web),
     });
     const failed = ['model_error', 'invalid_output', 'model_refused'].includes(result.status);
     await tasks.finish(id, userId, failed ? 'failed' : 'succeeded', { ...result, traceId: trace.id },
       failed ? trace.issue : null);
     logger.info(JSON.stringify({
       taskId: id, traceId: trace.id, stage: trace.stage, issue: trace.issue,
-      sourceIds: result.refs, elapsedMs: result.ms,
+      sourceIds: result.refs, elapsedMs: result.ms, webSearch: result.webSearch,
     }));
   } catch (err) {
     if (controller.signal.aborted) return;
@@ -35,9 +33,11 @@ async function run(task, userId) {
   }
 }
 
-async function start(userId, key, question) {
-  const { task, created } = await tasks.create(randomUUID(), userId, key, question);
-  if (task.question !== question) throw Object.assign(new Error('提交编号已用于另一道问题，请重新发起任务'), { status: 409 });
+async function start(userId, key, question, searchWeb = false) {
+  const { task, created } = await tasks.create(randomUUID(), userId, key, question, searchWeb);
+  if (task.question !== question || Boolean(task.search_web) !== searchWeb) {
+    throw Object.assign(new Error('提交编号已用于不同的问题或搜索设置，请重新发起任务'), { status: 409 });
+  }
   if (created) {
     setImmediate(() => run(task, userId).catch((err) => {
       logger.error(JSON.stringify({ taskId: task.task_id, stage: 'worker', error: err.code || err.name }));

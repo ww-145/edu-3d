@@ -1,24 +1,42 @@
 /* ============================================
- * 主题样式：智慧蓝紫 #5B6CFF
+ * 启形 3D 主题
  * - 覆盖 Element Plus 默认主色变量（全量引入场景下官方支持的定制方式）
  * - 定义项目自有主题变量，供各组件引用
  * ============================================ */
 
 :root {
   /* Element Plus 主色覆盖 */
-  --el-color-primary: #5b6cff;
-  --el-color-primary-light-3: #8c98ff;
-  --el-color-primary-light-5: #adb6ff;
-  --el-color-primary-light-7: #ced3ff;
-  --el-color-primary-light-8: #dee2ff;
-  --el-color-primary-light-9: #eff0ff;
-  --el-color-primary-dark-2: #4956cc;
+  --el-color-primary: #284fd5;
+  --el-color-primary-light-3: #6883e2;
+  --el-color-primary-light-5: #94a7ea;
+  --el-color-primary-light-7: #bfcbf3;
+  --el-color-primary-light-8: #d4ddf7;
+  --el-color-primary-light-9: #eaeefb;
+  --el-color-primary-dark-2: #1c389e;
 
   /* 项目自有主题变量 */
-  --edu-primary: #5b6cff;
-  --edu-primary-dark: #4956cc;
-  --edu-primary-light-9: #eff0ff;
-  --edu-gradient-start: #5b6cff;
-  --edu-gradient-end: #7a5cff;
-  --edu-page-bg: #f6f7fc;
+  --edu-primary: #284fd5;
+  --edu-primary-dark: #1c389e;
+  --edu-primary-light-9: #eaeefb;
+  --edu-gradient-start: #284fd5;
+  --edu-gradient-end: #367ed5;
+  --edu-page-bg: #f7f5ef;
+  --edu-surface: #fffefa;
+  --edu-ink: #18243a;
+  --edu-muted: #4b5769;
+  --edu-line: #e4dfd3;
+  --edu-content-width: 1220px;
+}
+
+a:focus-visible, button:focus-visible {
+  outline: 2px solid var(--edu-primary);
+  outline-offset: 3px;
+}
+
+.model-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 226px), 1fr));
+  gap: clamp(20px, 2vw, 25px);
+  align-items: start;
+  padding-top: 8px;
 }

@@ -11,6 +11,11 @@
           <el-input id="qa-question" v-model="question" type="textarea" :rows="3" maxlength="200"
             show-word-limit placeholder="例如：FDM 和 SLA 有什么区别？"
             :disabled="submitting" @keydown.enter.exact.prevent="submit" />
+          <label class="web-choice">
+            <input v-model="searchWeb" type="checkbox" :disabled="submitting" aria-describedby="qa-search-help" />
+            联网搜索并更新知识库
+          </label>
+          <p id="qa-search-help" class="search-help">启用后，Agent 会用建模关键词搜索维基百科，并保存相关摘要和出处供后续引用。</p>
           <div class="actions">
             <el-button type="primary" native-type="submit" :loading="submitting" :disabled="!canSubmit">提交问题</el-button>
           </div>
@@ -25,14 +30,14 @@
           </div>
           <p class="task-id">任务编号 {{ task.task_id }}</p>
           <div v-if="isActive(task.state)" class="notice" role="status">
-            <p>{{ task.state === 'queued' ? '已提交，等待处理。' : '正在检索资料和生成回答。' }} 刷新页面后可以继续查看状态。</p>
+            <p>{{ task.state === 'queued' ? '已提交，等待处理。' : task.search_web ? '正在联网搜索并生成回答。' : '正在检索资料和生成回答。' }} 刷新页面后可以继续查看状态。</p>
             <el-button size="small" :loading="acting" @click="cancel">取消任务</el-button>
           </div>
           <template v-else>
             <KnowledgeAnswer v-if="task.result" :result="task.result" />
             <p v-else class="notice" role="status">{{ taskMessage }}</p>
             <div class="actions followup">
-              <el-button :loading="submitting" @click="submitTask(task.question)">重新生成</el-button>
+              <el-button :loading="submitting" @click="submitTask(task.question, Boolean(task.search_web))">重新生成</el-button>
               <el-button v-if="task.result?.answer && task.result.status === 'answered'" @click="copyToNote">用回答起草笔记</el-button>
               <el-button @click="question = task.question">修改问题</el-button>
               <el-button text type="danger" :loading="acting" @click="remove">删除记录</el-button>
@@ -80,6 +85,7 @@ const route = useRoute();
 const router = useRouter();
 const user = useUserStore();
 const question = ref('');
+const searchWeb = ref(false);
 const note = ref('');
 const task = ref(null);
 const selectedId = ref(null);
@@ -95,7 +101,8 @@ let pending;
 
 const storageKey = `edu3d:qa:submission:${user.user.user_id}`;
 const canSubmit = computed(() => question.value.trim() && !submitting.value
-  && !history.value.some((item) => isActive(item.state) && item.question === question.value.trim()));
+  && !history.value.some((item) => isActive(item.state) && item.question === question.value.trim()
+    && Boolean(item.search_web) === searchWeb.value));
 const taskMessage = computed(() => task.value.state === 'cancelled'
   ? '任务已取消。你可以重新生成或手动整理笔记。'
   : task.value.error === 'interrupted' ? '上次处理已中断。请重新生成，或先保存待核对的笔记。'
@@ -156,12 +163,14 @@ async function selectTask(id) {
   await poll(id, version, true);
 }
 
-async function submitTask(text) {
+async function submitTask(text, web = false) {
   if (!text || submitting.value) return;
   submitting.value = true;
   try {
-    if (pending?.question !== text) remember({ question: text, key: crypto.randomUUID() });
-    const { data } = await startQaTask(text, pending.key);
+    if (pending?.question !== text || Boolean(pending.web) !== web) {
+      remember({ question: text, web, key: crypto.randomUUID() });
+    }
+    const { data } = await startQaTask(text, pending.key, web);
     remember(null);
     await selectTask(data.task_id);
   } catch (err) {
@@ -172,7 +181,7 @@ async function submitTask(text) {
 }
 
 function submit() {
-  if (canSubmit.value) submitTask(question.value.trim());
+  if (canSubmit.value) submitTask(question.value.trim(), searchWeb.value);
 }
 
 async function cancel() {
@@ -242,6 +251,7 @@ onMounted(async () => {
   try {
     pending = JSON.parse(sessionStorage.getItem(storageKey) || 'null');
     if (pending?.question) question.value = pending.question;
+    searchWeb.value = Boolean(pending?.web);
   } catch {
     pending = null;
   }
@@ -259,15 +269,18 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.qa-workspace { max-width: 1080px; margin: 0 auto; }
-header { margin-bottom: 18px; }
-h1 { font-size: 1.6rem; margin-bottom: 8px; }
+.qa-workspace { max-width: 1200px; margin: 0 auto; }
+header { margin-bottom: 14px; border-radius: 12px; padding: 13px 16px; border: 1px solid #dce4ef; background: linear-gradient(110deg, #fffefa, #edf2fc); }
+h1 { font-size: clamp(23px, 3vw, 32px); margin-bottom: 4px; }
 h2 { font-size: 1.1rem; }
 header p, .note p, .history > p { color: #606266; line-height: 1.6; }
 .qa-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 300px); gap: 18px; align-items: start; }
-.qa-panel { background: white; border: 1px solid #e2e6ef; border-radius: 12px; padding: clamp(14px, 3vw, 24px); min-width: 0; }
+.qa-panel { background: var(--edu-surface); border: 1px solid var(--edu-line); border-radius: 12px; padding: clamp(14px, 3vw, 24px); min-width: 0; }
 .qa-form { display: grid; gap: 9px; }
 label { font-weight: 600; }
+.web-choice { display: flex; align-items: center; gap: 7px; width: fit-content; }
+.web-choice input { width: 1rem; height: 1rem; accent-color: #4055cd; }
+.search-help { color: #606266; font-size: .85rem; line-height: 1.55; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .actions :deep(.el-button) { margin-left: 0; }
 .task { border-top: 1px solid #e2e6ef; margin-top: 20px; padding-top: 18px; }
@@ -280,7 +293,7 @@ label { font-weight: 600; }
 .history h2 { margin-bottom: 6px; }
 .history .empty { margin-top: 12px; }
 .history-item { display: grid; text-align: left; width: 100%; padding: 10px; gap: 4px; margin-top: 8px; border: 1px solid #e0e5ef; background: white; border-radius: 8px; font: inherit; cursor: pointer; overflow-wrap: anywhere; }
-.history-item[aria-current] { border-color: #5b6cff; background: #f3f5ff; }
+.history-item[aria-current] { border-color: var(--edu-primary); background: var(--edu-primary-light-9); }
 .history-item small { color: #606266; }
 @media (max-width: 760px) { .qa-grid { grid-template-columns: 1fr; } }
 </style>

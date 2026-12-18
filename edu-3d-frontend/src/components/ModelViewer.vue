@@ -15,6 +15,7 @@ import { ref, onMounted, onUnmounted, watch } from 'vue';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { addModelLighting, disposeObjects } from '../utils/modelRendering';
 
 const props = defineProps({
   modelPath: { type: String, default: '' },
@@ -50,32 +51,6 @@ const SUBJECT_COLORS = {
   geography: 0x5b6cff,
 };
 
-function disposeObjects(roots) {
-  const resources = new Set();
-  const bitmaps = new Set();
-  for (const root of new Set(roots)) {
-    root.removeFromParent();
-    root.traverse((object) => {
-      if (object.geometry) resources.add(object.geometry);
-      if (object.skeleton) resources.add(object.skeleton);
-      const materials = Array.isArray(object.material) ? object.material : [object.material];
-      for (const material of materials) {
-        if (!material || resources.has(material)) continue;
-        resources.add(material);
-        for (const value of Object.values(material)) {
-          if (!value?.isTexture) continue;
-          resources.add(value);
-          if (typeof ImageBitmap !== 'undefined' && value.image instanceof ImageBitmap) {
-            bitmaps.add(value.image);
-          }
-        }
-      }
-    });
-  }
-  for (const resource of resources) resource.dispose();
-  for (const bitmap of bitmaps) bitmap.close();
-}
-
 function clearAnnotations() {
   if (annotationGroup) disposeObjects([annotationGroup]);
   annotationGroup = null;
@@ -85,12 +60,13 @@ function clearAnnotations() {
 function updateAnnotations() {
   if (!renderer || loading.value) return;
   clearAnnotations();
-  if (props.annotations.length) {
+  const positioned = props.annotations.filter(anno => anno.position);
+  if (positioned.length) {
     annotationGroup = new THREE.Group();
     const geometry = new THREE.SphereGeometry(0.09, 16, 16);
     const material = new THREE.MeshStandardMaterial({ color: 0xf56c6c, emissive: 0x330000 });
-    for (const anno of props.annotations) {
-      const pos = anno.position || { x: 0, y: 0, z: 0 };
+    for (const anno of positioned) {
+      const pos = anno.position;
       const marker = new THREE.Mesh(geometry, material);
       marker.position.set(pos.x, pos.y, pos.z);
       marker.userData = { annotation: anno };
@@ -103,6 +79,8 @@ function updateAnnotations() {
 }
 
 function showFallback(message) {
+  fallback.value = `${message}，当前显示示意模型`;
+  loading.value = false;
   const color = SUBJECT_COLORS[props.subject] || 0x5b6cff;
   const geo = new THREE.SphereGeometry(2, 32, 32);
   const mat = new THREE.MeshStandardMaterial({
@@ -119,8 +97,6 @@ function showFallback(message) {
   modelRoots = [mesh, wire];
   scene.add(mesh, wire);
   frameModel(4);
-  fallback.value = message;
-  loading.value = false;
   updateAnnotations();
 }
 
@@ -149,7 +125,7 @@ function loadModel() {
   requestRender();
 
   if (!props.modelPath) {
-    showFallback('尚未上传模型文件，当前显示示意模型');
+    showFallback('尚未上传模型文件');
     return;
   }
 
@@ -176,7 +152,7 @@ function loadModel() {
     undefined,
     () => {
       if (version !== loadVersion) return;
-      showFallback('模型文件加载失败，当前显示示意模型');
+      showFallback('模型文件加载失败');
     }
   );
 }
@@ -237,15 +213,7 @@ onMounted(() => {
   controls.target.set(0, 0, 0);
   controls.addEventListener('change', requestRender);
 
-  // 环境光 + 主方向光 + 半球补光 + 背面补光，避免暗部死黑
-  scene.add(new THREE.AmbientLight(0xffffff, 0.7));
-  const dirLight = new THREE.DirectionalLight(0xffffff, 1);
-  dirLight.position.set(5, 8, 5);
-  scene.add(dirLight);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a93b8, 0.5));
-  const backLight = new THREE.DirectionalLight(0xffffff, 0.35);
-  backLight.position.set(-5, 2, -5);
-  scene.add(backLight);
+  addModelLighting(scene);
 
   raycaster = new THREE.Raycaster();
   renderer.domElement.addEventListener('pointerdown', onPointerDown);

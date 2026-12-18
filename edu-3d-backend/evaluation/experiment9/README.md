@@ -5,7 +5,7 @@
 
 ## 执行
 
-准备 Node.js、Git、tar，并完成 `edu-3d-backend` 的依赖安装。用工作区代码运行时，在后端目录执行以下命令。
+准备 Node.js、Git、tar，并完成 `edu-3d-backend` 的依赖安装。在后端目录执行以下命令可使用已归档的实验 9 快照运行。
 
 ```powershell
 node evaluation/experiment9/run.cjs .\experiment9-results

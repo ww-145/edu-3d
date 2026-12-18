@@ -2,25 +2,18 @@
   <header class="navbar">
     <div class="navbar-inner">
       <router-link class="brand" to="/">
-        <span class="brand-logo">3D</span>
-        <span class="brand-text">教学模型系统</span>
+        <img :src="brandLogo" class="brand-logo" alt="启形 3D 首页" width="600" height="200" />
       </router-link>
-      <nav class="nav-links">
+      <nav class="nav-links" aria-label="主导航">
         <router-link to="/" class="nav-link" :class="{ active: isActive('/') }">首页</router-link>
-        <router-link v-if="userStore.isTeacher" to="/generate" class="nav-link" :class="{ active: isActive('/generate') }">
-          AI 生成
-        </router-link>
         <router-link to="/models" class="nav-link" :class="{ active: isActive('/models') }">模型库</router-link>
         <router-link v-if="userStore.isTeacher" to="/models/create" class="nav-link" :class="{ active: isActive('/models/create') }">
-          上传模型
+          创建模型
         </router-link>
         <router-link to="/qa" class="nav-link" :class="{ active: isActive('/qa') }">建模讲解</router-link>
-        <router-link v-if="userStore.isTeacher" to="/knowledge" class="nav-link" :class="{ active: isActive('/knowledge') }">
-          建模资料
-        </router-link>
       </nav>
       <div class="user-info">
-        <el-tag size="small" type="info">{{ userStore.isTeacher ? '教师端' : '学生端' }}</el-tag>
+        <span class="role-label">{{ userStore.isTeacher ? '教师端' : '学生端' }}</span>
         <span class="username">{{ userStore.displayName }}</span>
         <el-button text size="small" :loading="signingOut" @click="logout">退出登录</el-button>
       </div>
@@ -32,6 +25,7 @@
 import { ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useUserStore } from '../stores/user';
+import brandLogo from '../assets/qixing-logo.webp';
 
 const router = useRouter();
 const userStore = useUserStore();
@@ -56,64 +50,53 @@ function isActive(path) {
 
 <style scoped>
 .navbar {
-  background: #fff;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  background: #fffefb;
+  border-bottom: 1px solid var(--edu-line);
   position: sticky;
   top: 0;
   z-index: 100;
 }
 
 .navbar-inner {
-  max-width: 1200px;
+  max-width: var(--edu-content-width);
   margin: 0 auto;
-  padding: 0 16px;
-  height: 60px;
-  display: flex;
+  padding: 0 clamp(14px, 3vw, 32px);
+  min-height: 64px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  gap: 32px;
+  gap: 16px;
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 8px;
-  cursor: pointer;
-  color: inherit;
-  text-decoration: none;
+  justify-self: start;
 }
 
 .brand-logo {
-  width: 32px;
-  height: 32px;
-  background: linear-gradient(135deg, var(--edu-gradient-start), var(--edu-gradient-end));
-  color: #fff;
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 700;
-}
-
-.brand-text {
-  font-size: 16px;
-  font-weight: 600;
+  display: block;
+  width: clamp(113px, 12vw, 154px);
+  height: auto;
+  mix-blend-mode: multiply;
 }
 
 .nav-links {
   display: flex;
-  gap: 8px;
-  flex: 1;
+  gap: 5px;
 }
 
 .nav-link {
   text-decoration: none;
-  color: #606266;
-  padding: 6px 14px;
-  border-radius: 6px;
+  color: var(--edu-muted);
+  padding: 8px 12px;
+  border-radius: 8px;
   font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
-.nav-link.active {
+.nav-link:hover, .nav-link.active {
   color: var(--edu-primary);
   background: var(--edu-primary-light-9);
 }
@@ -122,16 +105,34 @@ function isActive(path) {
   display: flex;
   align-items: center;
   gap: 8px;
+  justify-self: end;
+  min-width: 0;
 }
 
 .username {
   font-size: 14px;
-  color: #303133;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-@media (max-width: 850px) {
-  .navbar-inner { height: auto; min-height: 60px; flex-wrap: wrap; gap: 8px 16px; padding-block: 10px; }
-  .nav-links { order: 1; flex-basis: 100%; flex-wrap: wrap; }
-  .user-info { margin-left: auto; }
+.role-label {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 7px;
+  background: #e1f2eb;
+  color: #205a48;
+  border-radius: 5px;
+}
+
+@media (max-width: 790px) {
+  .navbar-inner { grid-template-columns: auto minmax(0, 1fr); gap: 5px 12px; padding-block: 9px; }
+  .nav-links { grid-row: 2; grid-column: 1 / -1; flex-wrap: wrap; }
+  .nav-link { padding: 6px 10px; }
+}
+
+@media (max-width: 380px) {
+  .username { display: none; }
 }
 </style>

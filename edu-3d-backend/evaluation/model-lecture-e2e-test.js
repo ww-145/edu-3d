@@ -81,10 +81,15 @@ test('模型创建、发布、知识讲解与建模资料分流 HTTP 回归', as
       const details = (await call(`/models/${id}`, { cookie: teacher })).data;
       createdFiles.push(details.model_path);
       assert.deepEqual(details.lecture, { filename: 'module.md', title: 'module' });
+      assert.equal((await call('/models', { cookie: teacher })).data.list[0].model_path, details.model_path);
+      assert.deepEqual((await call('/models', { cookie: student })).data.list, []);
+      await call(details.model_path, { cookie: student, api: false, expected: 404 });
       await call(`/models/${id}/explanation`, { cookie: student, json: {}, expected: 404 });
       await call(`/models/${id}/audit`, { cookie: teacher, json: { action: 'approve' } });
       assert.equal((await call(`/models/${id}`, { cookie: student })).data.model_id, id);
-      await call(details.model_path, { cookie: student, api: false });
+      const { data: { list: published } } = await call('/models', { cookie: student });
+      assert.equal(published[0].model_path, details.model_path);
+      await call(published[0].model_path, { cookie: student, api: false });
 
       for (const [mode, endpoint, provider] of [
         ['text', '/generate/text-to-3d', textProvider],

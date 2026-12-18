@@ -1,5 +1,6 @@
 const { loadChunks } = require('./knowledgeService');
 const { loadCourseChunks } = require('./courseDocuments');
+const { loadWebChunks } = require('../models/modelingKnowledge');
 const { tokenize } = require('./ragService');
 const { embedTexts } = require('../models/embeddingClient');
 const qa = require('../config/qa');
@@ -41,6 +42,7 @@ function createCourseRetriever({
   load = async () => [
     ...loadChunks(['3d-modeling-basics.md', '3d-printing-basics.md', 'render-and-light.md']),
     ...await loadCourseChunks(),
+    ...await loadWebChunks(),
   ],
   minSimilarity = qa.embedding.minSimilarity,
 } = {}) {

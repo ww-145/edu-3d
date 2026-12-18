@@ -11,6 +11,8 @@ const router = express.Router();
 
 router.get('/models', modelController.getModels);
 router.get('/models/:id', modelController.getModelById);
+router.post('/models/:id/annotations', requireTeacher, modelController.addAnnotation);
+router.delete('/models/:id/annotations/:annotationId', requireTeacher, modelController.deleteAnnotation);
 router.post('/models/:id/explanation', qaController.explain);
 router.post('/models', requireTeacher, uploadModelFile.fields([
   { name: 'file', maxCount: 1 }, { name: 'lecture', maxCount: 1 },

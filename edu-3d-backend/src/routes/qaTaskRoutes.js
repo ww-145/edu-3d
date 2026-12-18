@@ -20,9 +20,9 @@ router.param('id', (req, res, next, id) => {
 });
 
 router.post('/qa/tasks', validateQa, handle(async (req, res) => {
-  const { question, requestKey } = req.body;
+  const { question, requestKey, searchWeb = false } = req.body;
   if (typeof requestKey !== 'string' || !uuid.test(requestKey)) return failure(res, 400, '提交编号无效');
-  const { task, created } = await service.start(req.user.user_id, requestKey.toLowerCase(), question);
+  const { task, created } = await service.start(req.user.user_id, requestKey.toLowerCase(), question, searchWeb);
   return reply(res, created ? 202 : 200, task);
 }));
 
