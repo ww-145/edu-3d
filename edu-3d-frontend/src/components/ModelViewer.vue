@@ -106,7 +106,7 @@ function frameModel(size) {
   controls.update();
   controls.enableDamping = true;
   controls.target.set(0, 0, 0);
-  const distance = size / Math.min(camera.aspect, 1);
+  const distance = (size * 0.8) / Math.min(camera.aspect, 1);
   camera.position.set(distance * 1.5, distance * 1.2, distance * 1.8);
   camera.near = size / 100;
   camera.far = Math.max(size * 100, distance * 10);
@@ -193,13 +193,12 @@ onMounted(() => {
   if (!container.value) return;
 
   scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xf5f7fa);
 
   camera = new THREE.PerspectiveCamera(50, 1, 0.1, 1000);
   camera.position.set(4, 3, 5);
 
   try {
-    renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
   } catch {
     loading.value = false;
     fallback.value = '当前设备无法打开 3D 预览';
@@ -257,7 +256,6 @@ onUnmounted(() => {
   width: 100%;
   height: 100%;
   min-height: 320px;
-  background: #f5f7fa;
   border-radius: 8px;
   overflow: hidden;
 }
@@ -276,12 +274,12 @@ onUnmounted(() => {
   justify-content: center;
   gap: 8px;
   color: #909399;
-  background: rgba(245, 247, 250, 0.7);
+  background: rgb(255 255 255 / 65%);
 }
 
 .viewer-tip {
   position: absolute;
-  bottom: 12px;
+  top: 12px;
   left: 50%;
   transform: translateX(-50%);
   background: rgba(0, 0, 0, 0.6);

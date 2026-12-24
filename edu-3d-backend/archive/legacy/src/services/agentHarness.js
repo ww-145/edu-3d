@@ -1,6 +1,6 @@
 // 实验6 2.4/2.5 运行时 Harness：Agent 循环控制器
 // 职责：任务输入→上下文组织→模型调用→工具分发→参数/权限检查→结果回传→停止控制→日志记录
-const { chatComplete } = require('../models/llmClient');
+const { chatComplete } = require('../../../../src/models/llmClient');
 const { getTool, getAllToolNames, getAllToolSchemas } = require('./toolRegistry');
 
 let taskIdCounter = 0;

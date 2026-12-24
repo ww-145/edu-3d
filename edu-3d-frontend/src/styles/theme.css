@@ -18,19 +18,41 @@
   --edu-primary: #284fd5;
   --edu-primary-dark: #1c389e;
   --edu-primary-light-9: #eaeefb;
-  --edu-gradient-start: #284fd5;
-  --edu-gradient-end: #367ed5;
-  --edu-page-bg: #f7f5ef;
-  --edu-surface: #fffefa;
+  --edu-page-bg: #fcfbf8;
+  --edu-page-grid: #5264801a;
+  --edu-surface: #fff;
+  --edu-tint-blue: #f3f7fd;
+  --edu-tint-mint: #edf8f4;
   --edu-ink: #18243a;
   --edu-muted: #4b5769;
   --edu-line: #e4dfd3;
   --edu-content-width: 1220px;
+  --edu-content-gutter: clamp(14px, 3vw, 32px);
 }
 
 a:focus-visible, button:focus-visible {
   outline: 2px solid var(--edu-primary);
   outline-offset: 3px;
+}
+
+.model-color-blue {
+  --model-preview-color: #eaf4fb;
+  --card-paper: #cfe5f6;
+  --card-ink: #294d94;
+  --card-tape: #86bddc;
+}
+
+.model-color-green {
+  --model-preview-color: #eef8ef;
+  --card-paper: #d0e9d7;
+  --card-ink: #275e3a;
+  --card-tape: #96caab;
+}
+
+.model-preview {
+  background-color: var(--model-preview-color);
+  background-image: radial-gradient(circle, #22324713 1px, transparent 1px);
+  background-size: 15px 15px;
 }
 
 .model-grid {

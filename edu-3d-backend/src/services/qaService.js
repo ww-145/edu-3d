@@ -1,11 +1,9 @@
 const { randomUUID } = require('node:crypto');
 const { performance } = require('node:perf_hooks');
 const qa = require('../config/qa');
-const { search } = require('./ragService');
 const { buildMessages } = require('./promptService');
-const { chatComplete } = require('../models/llmClient');
+const { chatQa, qaErrorMessage } = require('../models/qaChatClient');
 const { redactText } = require('./qaPrivacy');
-const { isWebSource } = require('../models/modelingKnowledge');
 
 function parseAnswer(raw, chunks) {
   if (typeof raw !== 'string' || raw.length > 12000) return { issue: 'invalid_schema' };
@@ -30,17 +28,16 @@ function parseAnswer(raw, chunks) {
   }
   const sources = ids.map((id) => {
     const chunk = available.get(id);
-    const { title, source, text, documentTitle, url } = chunk;
-    return { id, title, source, text, ...(documentTitle && { documentTitle }), ...(isWebSource(chunk) && { url }) };
+    const { title, source, text, documentTitle } = chunk;
+    return { id, title, source, text, ...(documentTitle && { documentTitle }) };
   });
   return { status: item.status, answer: redactText(item.answer.trim()), refs: ids, sources };
 }
 
 async function answerQuestion(question, {
   diagnostic = false,
-  complete = chatComplete,
-  retrieve = search,
-  version = qa.promptVersion,
+  complete = chatQa,
+  retrieve,
   signal,
   emptyAnswer = '课程资料中没有找到足够的依据。你可以补充要解决的问题或操作条件，再试一次。',
 } = {}) {
@@ -51,7 +48,7 @@ async function answerQuestion(question, {
   signal?.throwIfAborted();
   const trace = {
     id: randomUUID(),
-    version,
+    version: 'explain',
     retrievalMode: retrieval.mode || 'keyword',
     stage: 'retrieval',
     issue: null,
@@ -95,7 +92,7 @@ async function answerQuestion(question, {
     title: redactText(chunk.title || ''),
     ...(chunk.documentTitle && { documentTitle: redactText(chunk.documentTitle) }),
   }));
-  const messages = buildMessages({ question: safeQuestion, chunks, version });
+  const messages = buildMessages({ question: safeQuestion, chunks });
   context = messages[0].content;
   trace.promptChars = messages.reduce((total, message) => total + message.content.length, 0);
   trace.stage = 'model';
@@ -122,7 +119,7 @@ async function answerQuestion(question, {
       trace.issue = issue;
       return finish({
         status: 'model_error',
-        answer: err.status === 504 ? '生成回答超时，请稍后重试。' : '模型服务暂时无法回答，请稍后重试。',
+        answer: qaErrorMessage(err),
       });
     }
   }

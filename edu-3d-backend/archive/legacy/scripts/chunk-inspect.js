@@ -51,5 +51,6 @@ samples.forEach((c, i) => {
   log(c.text);
 });
 
+fs.mkdirSync(path.dirname(outFile), { recursive: true });
 fs.writeFileSync(outFile, lines.join('\n'), 'utf8');
 log(`[已保存] ${outFile}`);

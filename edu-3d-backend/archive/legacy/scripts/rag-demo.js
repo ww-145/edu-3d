@@ -80,4 +80,5 @@ function run() {
 }
 
 const resultsDir = path.join(__dirname, '..', 'results');
+fs.mkdirSync(resultsDir, { recursive: true });
 run();

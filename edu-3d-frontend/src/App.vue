@@ -20,7 +20,12 @@ import NavBar from './components/NavBar.vue';
 
 body {
   font-family: 'Segoe UI Variable Text', 'PingFang SC', 'Microsoft YaHei', -apple-system, sans-serif;
-  background: var(--edu-page-bg);
+  background-color: var(--edu-page-bg);
+  background-image:
+    linear-gradient(to right, var(--edu-page-grid) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--edu-page-grid) 1px, transparent 1px);
+  background-size: 34px 34px;
+  background-position: center top;
   color: var(--edu-ink);
 }
 
@@ -35,6 +40,6 @@ body {
   width: 100%;
   max-width: var(--edu-content-width);
   margin: 0 auto;
-  padding: clamp(16px, 2.1vw, 28px) clamp(14px, 3vw, 32px) 28px;
+  padding: clamp(16px, 2.1vw, 28px) var(--edu-content-gutter) 28px;
 }
 </style>

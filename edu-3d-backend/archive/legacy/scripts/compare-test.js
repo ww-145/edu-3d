@@ -8,7 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const { buildMessages } = require('../src/services/promptService');
 const { search } = require('../src/services/ragService');
-const { chatComplete } = require('../src/models/llmClient');
+const { chatComplete } = require('../../../src/models/llmClient');
 
 const CASES = [
   { type: '单片段', q: 'FDM和SLA打印的原理有什么区别？' },
@@ -114,6 +114,7 @@ function renderMd(results) {
 
   const md = renderMd(results);
   const file = path.join(__dirname, '..', 'results', 'compare.md');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, md, 'utf8');
   console.log('[结论] 1) RAG组回答有refs可溯源；2) 资料无答案时直接组编造、RAG组返回"资料不足"；3) RAG组与课程内容对齐');
   console.log('（完整对比表格与分析见 results\\compare.md，可在 Typora/VS Code 中打开）');

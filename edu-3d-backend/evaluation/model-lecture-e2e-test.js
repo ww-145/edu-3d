@@ -2,6 +2,8 @@ const assert = require('node:assert/strict');
 const { readFile, unlink } = require('node:fs/promises');
 const path = require('node:path');
 const { test } = require('node:test');
+const { randomUUID } = require('node:crypto');
+const { setTimeout: delay } = require('node:timers/promises');
 const { withQaFixture } = require('./qa-task-fixture');
 
 const model = JSON.stringify({
@@ -35,16 +37,16 @@ test('模型创建、发布、知识讲解与建模资料分流 HTTP 回归', as
     }));
     t.mock.method(tripo, 'downloadModel', async () => Buffer.from(model));
 
-    async function call(endpoint, { cookie, json, form, expected = 200, api = true } = {}) {
+    async function call(endpoint, { cookie, json, form, expected = 200, api = true, method } = {}) {
       const response = await fetch(url + (api ? '/api' : '') + endpoint, {
-        method: json || form ? 'POST' : 'GET',
+        method: method ?? (json || form ? 'POST' : 'GET'),
         headers: { ...(cookie && { Cookie: cookie }), ...(json && { 'Content-Type': 'application/json' }) },
         body: json ? JSON.stringify(json) : form,
       });
       const data = response.headers.get('content-type')?.includes('application/json')
         ? await response.json() : await response.text();
-      assert.equal(response.status, expected, JSON.stringify({ endpoint, data }));
-      return { data: data.data ?? data, cookie: response.headers.get('set-cookie')?.split(';')[0] };
+      assert.ok([expected].flat().includes(response.status), JSON.stringify({ endpoint, status: response.status, data }));
+      return { data: data.data ?? data, status: response.status, cookie: response.headers.get('set-cookie')?.split(';')[0] };
     }
 
     const { cookie: teacher } = await call('/auth/register', { expected: 201, json: {
@@ -52,6 +54,9 @@ test('模型创建、发布、知识讲解与建模资料分流 HTTP 回归', as
     } });
     const { cookie: student } = await call('/auth/register', { expected: 201, json: {
       username: 'lecture-student', password: 'lecture-fixture-password', role: 'student',
+    } });
+    const { cookie: otherTeacher } = await call('/auth/register', { expected: 201, json: {
+      username: 'other-lecture-teacher', password: 'lecture-fixture-password', role: 'teacher', teacherCode: 'local-fixture-invite',
     } });
     const createdFiles = [];
     function form({ mode = 'manual', asset = model, lecture = '这个机械模型的回弹模块会在受压后复位。', filename = 'module.md' } = {}) {
@@ -91,6 +96,20 @@ test('模型创建、发布、知识讲解与建模资料分流 HTTP 回归', as
       assert.equal(published[0].model_path, details.model_path);
       await call(published[0].model_path, { cookie: student, api: false });
 
+      const lecturesEndpoint = `/models/${id}/lectures`;
+      const original = details.lectures[0];
+      assert.deepEqual(original, { id: 'original', ...details.lecture });
+      function lectureForm(filename, content) {
+        const data = new FormData();
+        data.set('lecture', new Blob([content]), filename);
+        return data;
+      }
+      const supplement = () => lectureForm('观测补充.md', '## 光栅观测\n光栅观测装置使用衍射条纹测量波长。');
+      await call(lecturesEndpoint, { cookie: student, form: supplement(), expected: 403 });
+      await call(lecturesEndpoint, { cookie: otherTeacher, form: supplement(), expected: 403 });
+      await call(lecturesEndpoint, { cookie: teacher, form: lectureForm('观测补充.pdf', '错误格式'), expected: 400 });
+      await call(`${lecturesEndpoint}/${original.id}`, { cookie: teacher, method: 'DELETE', expected: 409 });
+
       for (const [mode, endpoint, provider] of [
         ['text', '/generate/text-to-3d', textProvider],
         ['image', '/generate/image-to-3d', imageProvider],
@@ -109,15 +128,79 @@ test('模型创建、发布、知识讲解与建模资料分流 HTTP 回归', as
       assert.equal(explanation.status, 'answered');
       assert.equal(explanation.sources[0].source, 'module.md');
       assert.deepEqual([...sent.values()].at(-1).map((source) => source.id), ['M1']);
+      assert.equal(explanation.retrievalMode, 'keyword');
+      assert.equal(explanation.rag.chunkCount, 1);
+      assert.deepEqual(explanation.rag.passages.map(({ id, text }) => ({ id, text })), [...sent.values()].at(-1));
+      const sentCount = sent.size;
       const missing = await call(`/models/${id}/explanation`, {
         cookie: student, json: { question: 'FDM 打印需要什么材料？' },
       });
       assert.equal(missing.data.status, 'no_evidence');
+      assert.equal(missing.data.calls, 0);
+      assert.deepEqual(missing.data.rag.passages, []);
+      assert.equal(sent.size, sentCount);
+
+      const { data: added } = await call(lecturesEndpoint, { cookie: teacher, form: supplement(), expected: 201 });
+      assert.equal(added.lectures.length, 2);
+      const extra = added.lectures[1];
+      assert.deepEqual(extra, { id: extra.id, title: '观测补充', filename: '观测补充.md' });
+      assert.ok(extra.id && extra.id !== original.id);
+      const explain = async (question) => (await call(`/models/${id}/explanation`, { cookie: student, json: { question } })).data;
+      const extraQuestion = '光栅观测怎样测量波长？';
+      const expanded = await explain(extraQuestion);
+      assert.equal(expanded.status, 'answered');
+      assert.equal(expanded.rag.lectureCount, 2);
+      assert.equal(expanded.rag.passages[0].source, extra.filename);
+      assert.match(expanded.rag.passages[0].text, /衍射条纹/);
+      assert.deepEqual((await explain('')).rag.passages.map(({ source }) => source), [original.filename, extra.filename]);
+
+      const extraEndpoint = `${lecturesEndpoint}/${extra.id}`;
+      await call(extraEndpoint, { cookie: otherTeacher, form: supplement(), method: 'PUT', expected: 403 });
+      await call(extraEndpoint, { cookie: student, method: 'DELETE', expected: 403 });
+      const { data: removed } = await call(extraEndpoint, { cookie: teacher, method: 'DELETE' });
+      assert.deepEqual(removed.lectures, [original]);
+      assert.equal((await explain(extraQuestion)).status, 'no_evidence');
+      await call(extraEndpoint, { cookie: teacher, method: 'DELETE', expected: 404 });
+
+      const originalEndpoint = `${lecturesEndpoint}/${original.id}`;
+      const revision = Buffer.alloc(128 * 1024, ' ');
+      revision.write('弹簧振子在平衡位置两侧往复运动。');
+      await call(originalEndpoint, { cookie: teacher, method: 'PUT', expected: 400,
+        form: lectureForm('超限.txt', Buffer.concat([revision, Buffer.from(' ')])),
+      });
+      const { data: replaced } = await call(originalEndpoint, { cookie: teacher, method: 'PUT',
+        form: lectureForm('弹簧修订.txt', revision),
+      });
+      assert.equal(replaced.lecture.filename, '弹簧修订.txt');
+      assert.equal(replaced.lectures[0].id, original.id);
+      assert.equal((await explain(question)).status, 'no_evidence');
+      assert.equal((await explain('弹簧振子如何运动？')).rag.passages[0].source, '弹簧修订.txt');
+      const { data: two } = await call(lecturesEndpoint, { cookie: teacher, form: supplement(), expected: 201 });
+      const concurrentDeletes = await Promise.all(two.lectures.map(({ id: lectureId }) => call(`${lecturesEndpoint}/${lectureId}`, {
+        cookie: teacher, method: 'DELETE', expected: [200, 409],
+      })));
+      assert.deepEqual(concurrentDeletes.map(({ status }) => status).sort(), [200, 409]);
+      const { data: reloaded } = await call(`/models/${id}`, { cookie: student });
+      assert.deepEqual(reloaded.lectures, concurrentDeletes.find(({ status }) => status === 200).data.lectures);
+      assert.equal(reloaded.lectures.length, 1);
 
       const modeling = 'FDM 与 SLA 打印有什么区别？';
-      const { data: modelingAnswer } = await call('/qa/ask', { cookie: student, json: { question: modeling } });
+      const { data: queued } = await call('/qa/tasks', { cookie: student, expected: 202,
+        json: { question: modeling, requestKey: randomUUID() } });
+      let modelingTask = queued;
+      for (let attempt = 0; attempt < 50 && ['queued', 'running'].includes(modelingTask.state); attempt++) {
+        await delay(30);
+        modelingTask = (await call(`/qa/tasks/${queued.task_id}`, { cookie: student })).data;
+      }
+      assert.equal(modelingTask.state, 'succeeded');
+      const modelingAnswer = modelingTask.result;
       assert.equal(modelingAnswer.status, 'answered');
-      assert.ok(sent.get(modeling).every((source) => source.id.startsWith('K') && source.source !== 'module.md'));
+      assert.equal(modelingAnswer.rag, undefined);
+      assert.equal(modelingAnswer.sources, undefined);
+      assert.deepEqual(modelingAnswer.agent.attempts, ['answered']);
+      assert.equal(sent.has(modeling), false);
+      await call('/qa/ask', { cookie: student, json: { question: modeling }, expected: 404 });
+      await call(`/qa/tasks/${queued.task_id}/sources`, { cookie: teacher, json: {}, expected: 404 });
     } finally {
       for (const file of createdFiles) await unlink(path.join(__dirname, '../storage/models', path.basename(file)));
     }

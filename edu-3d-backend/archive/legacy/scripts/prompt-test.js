@@ -15,6 +15,7 @@ const {
 const { loadChunks } = require('../src/services/knowledgeService');
 
 const resultsDir = path.join(__dirname, '..', 'results');
+fs.mkdirSync(resultsDir, { recursive: true });
 const SAMPLE_QUESTION = 'FDM和SLA打印方式有什么区别？';
 // 取知识库中真实片段作演示（首条含 FDM 的片段）
 const demoChunk = loadChunks().find((c) => c.text.includes('FDM')) || loadChunks()[0];

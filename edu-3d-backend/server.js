@@ -1,9 +1,9 @@
 // 后端启动入口：检测数据库连接后启动 HTTP 服务
 const app = require('./src/app');
 const config = require('./src/config');
+const qa = require('./src/config/qa');
 const { testConnection } = require('./src/models/db');
 const { initSessions } = require('./src/services/userService');
-const { initModelingKnowledge } = require('./src/models/modelingKnowledge');
 const { initModelLectures } = require('./src/models/modelModel');
 const { initAnnotationPositions } = require('./src/models/annotationModel');
 const qaTasks = require('./src/models/qaTaskModel');
@@ -15,7 +15,6 @@ async function start() {
   try {
     await testConnection();
     await initSessions();
-    await initModelingKnowledge();
     await initModelLectures();
     await initAnnotationPositions();
     await qaTasks.initQaTasks();
@@ -26,6 +25,8 @@ async function start() {
     );
     app.listen(PORT, () => {
       logger.info(`服务已启动: http://localhost:${PORT}`);
+      const providers = { deepseek: config.deepseek.direct ? 'DeepSeek 直连' : 'DeepSeek', ollama: '本机 Ollama' };
+      logger.info(`讲解服务 ${Object.hasOwn(providers, qa.provider) ? providers[qa.provider] : 'QA_PROVIDER 配置无效'}`);
     }).once('error', (err) => {
       const advice = ['EACCES', 'EADDRINUSE'].includes(err.code)
         ? '。请在后端 .env 的 PORT 中设置一个可用端口，然后重启前后端。'

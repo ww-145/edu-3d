@@ -4,10 +4,9 @@ const { setTimeout: delay } = require('node:timers/promises');
 const { test } = require('node:test');
 const { withQaFixture } = require('./qa-task-fixture');
 
-test('建模 Agent 搜索、经教师确认后刷新并复用网络资料', async (t) => withQaFixture(async ({ url, pool, taskModel }) => {
+test('建模 Agent 仅将联网结果作为延伸阅读，不向模型传递网页内容', async (t) => withQaFixture(async ({ url, pool, taskModel }) => {
   const originalFetch = globalThis.fetch;
   const queries = [];
-  let round = 1;
   let offline = false;
   t.mock.method(globalThis, 'fetch', async (input, options) => {
     const target = new URL(input);
@@ -20,7 +19,7 @@ test('建模 Agent 搜索、经教师确认后刷新并复用网络资料', asyn
       {
         id: 81, key: english ? 'Subdivision_surface' : '细分曲面',
         title: english ? 'Subdivision surface' : '细分曲面',
-        excerpt: '<span class="searchmatch">细分曲面</span>通过反复细分网格逼近平滑曲面。示例版本 ' + round,
+        excerpt: '<span class="searchmatch">细分曲面</span>通过反复细分网格逼近平滑曲面。网页正文标记。',
       },
     ] });
   });
@@ -66,42 +65,37 @@ test('建模 Agent 搜索、经教师确认后刷新并复用网络资料', asyn
   const title = '细分曲面是什么？账号标记 TEST-123';
   const first = await completeTask(title, true);
   assert.deepEqual(queries.sort(), ['subdivision surface', '细分曲面'].sort());
-  assert.equal(first.result.webSearch.status, 'review');
-  assert.deepEqual(first.result.webSearch.reviewIds, ['Wzh-81']);
-  assert.equal(first.result.sources[0].id, 'Wzh-81');
-  assert.match(first.result.sources[0].url, /^https:\/\/zh\.wikipedia\.org\/wiki\//);
-  assert.match(first.result.sources[0].text, /版本 1/);
-  assert.doesNotMatch(first.result.sources[0].text, /<span/);
+  assert.equal(first.result.webSearch.status, 'suggested');
+  assert.equal(first.result.sources, undefined);
+  const [link] = first.result.webSearch.links;
+  assert.equal(link.id, 'Wzh-81');
+  assert.match(link.url, /^https:\/\/zh\.wikipedia\.org\/wiki\//);
+  assert.equal(link.text, undefined);
+  await request('/qa/tasks/' + first.task_id + '/sources', { sourceIds: ['Wzh-81'], confirm: true }, 409);
   assert.equal((await pool.query('SELECT source_id FROM modeling_web_sources'))[0].length, 0);
-  const approved = await request('/qa/tasks/' + first.task_id + '/sources', { sourceIds: ['Wzh-81'], confirm: true });
-  assert.equal(approved.result.webSearch.status, 'saved');
 
   const local = await completeTask('细分曲面原理是什么？', false);
-  assert.equal(local.result.sources[0].id, 'Wzh-81');
+  assert.equal(local.result.webSearch, undefined);
+  assert.equal(local.result.answer, first.result.answer);
   assert.equal(queries.length, 2);
 
   await request('/qa/tasks', { question: '细分曲面是什么？', searchWeb: false, requestKey: key }, 202);
   await request('/qa/tasks', { question: '细分曲面是什么？', searchWeb: true, requestKey: key }, 409);
 
-  round = 2;
   const refreshed = await completeTask('请解释细分曲面。', true);
-  assert.match(refreshed.result.sources[0].text, /版本 2/);
-  await request('/qa/tasks/' + refreshed.task_id + '/sources', { sourceIds: ['Wzh-81'], confirm: true });
-  const [rows] = await pool.query('SELECT source_id, excerpt FROM modeling_web_sources');
-  assert.equal(rows.length, 1);
-  assert.equal(rows[0].source_id, 'Wzh-81');
-  assert.match(rows[0].excerpt, /版本 2/);
-  assert.match((await request('/qa/tasks/' + first.task_id)).result.sources[0].text, /版本 1/);
+  assert.deepEqual(refreshed.result.webSearch.links, [link]);
 
   offline = true;
   const fallback = await completeTask('细分曲面如何工作？', true);
   assert.equal(fallback.result.webSearch.status, 'unavailable');
-  assert.equal(fallback.result.sources[0].id, 'Wzh-81');
+  assert.deepEqual(fallback.result.webSearch.links, []);
+  assert.equal(fallback.result.answer, first.result.answer);
   const outside = await completeTask('推荐一张唱片', true);
-  assert.equal(outside.result.webSearch.status, 'unsupported');
-  assert.equal(outside.result.status, 'no_evidence');
+  assert.equal(outside.result.webSearch, undefined);
+  assert.equal(outside.result.status, 'out_of_scope');
   assert.equal(queries.length, 6);
-}, { selectAnswer(_question, sources) {
-  const source = sources.find(item => item.id === 'Wzh-81') || sources[0];
-  return { status: 'answered', answer: '细分曲面是反复细分网格得到的平滑曲面。', refs: [source.id] };
+}, { selectModelingAnswer(question, messages) {
+  assert.deepEqual(JSON.parse(messages.at(-1).content), { question });
+  return question.includes('唱片') ? { status: 'out_of_scope', answer: '请提问建模相关问题。' }
+    : { status: 'answered', answer: '细分曲面是反复细分网格得到的平滑曲面。' };
 } }));

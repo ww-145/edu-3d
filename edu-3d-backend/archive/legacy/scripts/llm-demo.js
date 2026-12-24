@@ -5,10 +5,11 @@
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { chatComplete, DEFAULT_MODEL } = require('../src/models/llmClient');
-const config = require('../src/config');
+const { chatComplete, DEFAULT_MODEL } = require('../../../src/models/llmClient');
+const config = require('../../../src/config');
 
 const resultsDir = path.join(__dirname, '..', 'results');
+fs.mkdirSync(resultsDir, { recursive: true });
 const outFile = path.join(resultsDir, 'llm-demo-1.log');
 const lines = [];
 

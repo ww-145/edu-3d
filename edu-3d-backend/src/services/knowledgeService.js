@@ -1,25 +1,7 @@
-// 知识库加载与文本切分服务（实验5 2.3 知识库与切分策略）
-// 知识库来源：storage/knowledge 目录下的 Markdown 文件
-// 切分策略：
-//   1. 按“## 二级标题”组织章节，章节内合并段落；
-//   2. 章节正文超过 400 字符时，优先在句末标点处二次切块，相邻片段重叠 50 字符；
-//   3. 相邻短章节按长度打包合并，使每片段长度落在约 200~400 字符区间；
-//   4. 优先在段落/章节边界断开，保证关键语句与上下文完整。
-const fs = require('fs');
-const path = require('path');
-
-const KNOWLEDGE_DIR = path.join(__dirname, '..', '..', 'storage', 'knowledge');
+// 模型讲义文本切分，保留章节及片段之间的上下文。
 const MAX_CHARS = 400; // 单片段字符上限（控制在 200~400 之间）
 const OVERLAP = 50; // 相邻片段重叠字符数
 const CUT_MIN = 200; // 二次切块时断点的最小位置，避免产生过短片段
-
-// 列出知识库全部来源文件
-function listSourceFiles() {
-  return fs
-    .readdirSync(KNOWLEDGE_DIR)
-    .filter((f) => f.endsWith('.md'))
-    .sort();
-}
 
 // 解析 Markdown：# 文件标题；“##”章节标题；其余非空行合并为章节段落
 // 以“>”开头的元数据行（来源、权限、隐私说明）不参与正文切分
@@ -109,31 +91,4 @@ function chunkText(text, filename, fallbackTitle) {
   return chunks;
 }
 
-function chunkFile(filename) {
-  return chunkText(fs.readFileSync(path.join(KNOWLEDGE_DIR, filename), 'utf8'), filename);
-}
-
-// 加载全部知识库并切分，按文件顺序全局编号 K1、K2、...
-function loadChunks(files = listSourceFiles()) {
-  const all = [];
-  let seq = 0;
-  for (const file of files) {
-    for (const chunk of chunkFile(file)) {
-      seq += 1;
-      all.push({ id: `K${seq}`, charCount: chunk.text.length, ...chunk });
-    }
-  }
-  return all;
-}
-
-module.exports = {
-  KNOWLEDGE_DIR,
-  MAX_CHARS,
-  OVERLAP,
-  listSourceFiles,
-  parseMarkdown,
-  splitText,
-  chunkFile,
-  chunkText,
-  loadChunks,
-};
+module.exports = { chunkText };

@@ -1,5 +1,4 @@
 const path = require('node:path');
-const { pool } = require('../models/db');
 const { chunkText } = require('./knowledgeService');
 
 const extensions = new Set(['.md', '.txt']);
@@ -45,19 +44,4 @@ function parseModelLecture(file) {
   return parseDocument(file);
 }
 
-async function loadCourseChunks() {
-  try {
-    const [rows] = await pool.query('SELECT document_id, title, filename, body FROM knowledge_documents WHERE modeling = 1 ORDER BY document_id');
-    return rows.flatMap((doc) => chunkText(doc.body, doc.filename, doc.title).map((chunk, index) => ({
-      ...chunk,
-      id: `D${doc.document_id.slice(0, 16)}-${index + 1}`,
-      documentTitle: doc.title,
-    })));
-  } catch (error) {
-    // Existing installations can still cite previously published modeling documents.
-    if (['ER_NO_SUCH_TABLE', 'ER_BAD_FIELD_ERROR'].includes(error.code)) return [];
-    throw error;
-  }
-}
-
-module.exports = { loadCourseChunks, parseModelLecture };
+module.exports = { parseModelLecture };

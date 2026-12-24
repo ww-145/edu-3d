@@ -1,11 +1,16 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const { answerQuestion } = require('../src/services/qaService');
-const { search } = require('../src/services/ragService');
+const { answerQuestion: answerWithEvidence } = require('../src/services/qaService');
+const { createCourseRetriever } = require('../src/services/courseRetrieval');
 const { validateQa } = require('../src/middleware/validateQa');
 
 const question = 'FDM和SLA打印方式有什么区别？';
-const id = search(question).chunks[0].id;
+const id = 'M1';
+const passages = [{ id, title: 'FDM 和 SLA', source: '打印讲义.md', text: 'FDM 使用熔融丝材，SLA 使用光固化。' }];
+const retrieve = createCourseRetriever({ embed: null });
+function answerQuestion(question, options) {
+  return answerWithEvidence(question, { ...options, retrieve: query => retrieve(query, { passages }) });
+}
 const output = (body, finishReason = 'stop') => async () => ({
   content: body, finishReason, usage: null, model: 'fixture',
 });

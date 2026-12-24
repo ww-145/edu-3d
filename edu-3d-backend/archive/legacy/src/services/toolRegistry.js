@@ -2,7 +2,7 @@
 // 定义3个工具的名称、用途、Schema、实现；执行前程序检查工具名与参数。
 const { search } = require('./ragService');
 const { loadChunks } = require('./knowledgeService');
-const { pool } = require('../models/db');
+const { pool } = require('../../../../src/models/db');
 
 const ALLOWED_SUBJECTS = ['math', 'physics', 'biology', 'chemistry', 'geography'];
 

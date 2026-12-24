@@ -1,6 +1,3 @@
-const { loadChunks } = require('./knowledgeService');
-const { loadCourseChunks } = require('./courseDocuments');
-const { loadWebChunks } = require('../models/modelingKnowledge');
 const { tokenize } = require('./ragService');
 const { embedTexts } = require('../models/embeddingClient');
 const qa = require('../config/qa');
@@ -39,11 +36,6 @@ function lexicalScores(question, chunks) {
 
 function createCourseRetriever({
   embed = qa.embedding.enabled ? embedTexts : null,
-  load = async () => [
-    ...loadChunks(['3d-modeling-basics.md', '3d-printing-basics.md', 'render-and-light.md']),
-    ...await loadCourseChunks(),
-    ...await loadWebChunks(),
-  ],
   minSimilarity = qa.embedding.minSimilarity,
 } = {}) {
   const cache = new Map();
@@ -71,8 +63,7 @@ function createCourseRetriever({
     return results;
   }
 
-  return async function retrieve(question, { signal } = {}) {
-    const chunks = await load();
+  return async function retrieve(question, { signal, passages: chunks = [] } = {}) {
     signal?.throwIfAborted();
     const scored = lexicalScores(question, chunks);
     const highest = scored.reduce((max, chunk) => Math.max(max, chunk.keywordRank), 1);
@@ -123,4 +114,4 @@ function createCourseRetriever({
   };
 }
 
-module.exports = { createCourseRetriever, searchCourse: createCourseRetriever() };
+module.exports = { createCourseRetriever };

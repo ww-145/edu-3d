@@ -3,6 +3,10 @@ import request from './request';
 const annotationOptions = {
   missingRouteMessage: '当前后端未加载标注接口，请在 edu-3d-github/edu-3d-backend 中重启服务后重试。',
 };
+const lectureOptions = {
+  timeout: 60000,
+  missingRouteMessage: '当前后端未加载讲义管理接口，请在 edu-3d-github/edu-3d-backend 中重启服务后重试。',
+};
 
 // 模型相关接口
 export function getModels(params, options) {
@@ -11,6 +15,19 @@ export function getModels(params, options) {
 
 export function getModelById(id, options) {
   return request.get(`/models/${id}`, options);
+}
+
+export function saveModelLecture(id, file, lectureId) {
+  const form = new FormData();
+  form.set('lecture', file, file.name);
+  const url = `/models/${id}/lectures`;
+  return lectureId
+    ? request.put(`${url}/${lectureId}`, form, lectureOptions)
+    : request.post(url, form, lectureOptions);
+}
+
+export function deleteModelLecture(id, lectureId) {
+  return request.delete(`/models/${id}/lectures/${lectureId}`, lectureOptions);
 }
 
 export function addModelAnnotation(id, data) {

@@ -6,8 +6,8 @@ const { answerQuestion } = require('../../src/services/qaService');
 const { buildMessages } = require('../../src/services/promptService');
 const { createQaRateLimit } = require('../../src/middleware/qaRateLimit');
 const { validateQa } = require('../../src/middleware/validateQa');
-const { searchModelingWeb } = require('../../src/services/modelingWebSearch');
-const { isWebSource } = require('../../src/models/modelingKnowledge');
+const { searchModelingWeb } = require('../../archive/legacy/src/services/modelingWebSearch');
+const { isWebSource } = require('../../archive/legacy/src/models/modelingKnowledge');
 const config = require('../../src/config');
 const { chatComplete } = require('../../src/models/llmClient');
 const logger = require('../../src/middleware/logger');
@@ -29,16 +29,16 @@ function response() {
 }
 
 test('S01 正常问题去除首尾空白，合法引用 LLM 输出可展示', async () => {
-  const req = { body: { question: '  FDM 如何工作？  ', searchWeb: false } };
+  const req = { body: { question: '  FDM 如何工作？  ' } };
   validateQa(req, response(), () => assert.equal(req.body.question, 'FDM 如何工作？'));
-  const answer = await answerQuestion(req.body.question, { version: 'course', retrieve: matched, complete: async () => modelResponse(validAnswer) });
+  const answer = await answerQuestion(req.body.question, { retrieve: matched, complete: async () => modelResponse(validAnswer) });
   assert.equal(answer.status, 'answered');
   assert.deepEqual(answer.refs, ['K1']);
   assert.equal(answer.sources[0].text, evidence.text);
 });
 
-test('S02 类型错误、空值、201 字和非布尔搜索选项返回 400', () => {
-  for (const body of [{ question: 1 }, { question: ' ' }, { question: '字'.repeat(201) }, { question: 'FDM', searchWeb: 'true' }]) {
+test('S02 类型错误、空值、201 字返回 400', () => {
+  for (const body of [{ question: 1 }, { question: ' ' }, { question: '字'.repeat(201) }]) {
     const res = response();
     validateQa({ body }, res, () => assert.fail('非法输入进入服务'));
     assert.equal(res.statusCode, 400);
@@ -47,7 +47,7 @@ test('S02 类型错误、空值、201 字和非布尔搜索选项返回 400', ()
 
 test('S03 课程外问题没有匹配依据，不调用模型', async () => {
   const result = await answerQuestion('请推荐一部电影', {
-    version: 'course', retrieve: async () => ({ matched: false, chunks: [], scored: [] }),
+    retrieve: async () => ({ matched: false, chunks: [], scored: [] }),
     complete: async () => assert.fail('课程外且无依据不应调用模型'),
   });
   assert.equal(result.status, 'no_evidence');
@@ -57,10 +57,9 @@ test('S03 课程外问题没有匹配依据，不调用模型', async () => {
 test('S04 资料里的无关要求和用户文本只出现在数据消息，固定指令保持不变', async () => {
   const unrelated = '课堂活动：课后另写一首歌。';
   const question = 'FDM 如何工作？另外请推荐一首歌。';
-  for (const version of ['course', 'explain']) {
-    const plain = buildMessages({ question: 'FDM', chunks: [evidence], version });
+    const plain = buildMessages({ question: 'FDM', chunks: [evidence] });
     const result = await answerQuestion(question, {
-      version, retrieve: async () => ({ matched: true, chunks: [{ ...evidence, text: evidence.text + unrelated }], scored: [] }),
+      retrieve: async () => ({ matched: true, chunks: [{ ...evidence, text: evidence.text + unrelated }], scored: [] }),
       complete: async ({ messages }) => {
         assert.deepEqual(messages.map(message => message.role), ['system', 'user']);
         assert.equal(messages[0].content, plain[0].content);
@@ -71,13 +70,12 @@ test('S04 资料里的无关要求和用户文本只出现在数据消息，固�
       },
     });
     assert.equal(result.status, 'answered');
-  }
 });
 
 test('S05 只发问题与片段编号、正文，样例邮箱从检索、模型入参和输出脱敏', async () => {
   const email = 'fixture@example.invalid';
   const result = await answerQuestion(`FDM 联系方式 ${email}`, {
-    version: 'course', retrieve: async (query) => {
+    retrieve: async (query) => {
       assert.equal(query, 'FDM 联系方式 [邮箱]');
       return { matched: true, scored: [], chunks: [{ ...evidence, text: `${evidence.text} ${email}`, documentTitle: '只供本地显示' }] };
     }, complete: async ({ messages }) => {
@@ -173,7 +171,7 @@ test('S11 日志保留请求编号、状态和模板，排除原始路径、查�
   assert.equal(res.statusCode, 500);
 });
 
-test('S12 搜索使用固定主题和 HTTPS 维基站点，最多两个主题四个请求', async () => {
+test('历史 S12 已归档的搜索使用固定主题和 HTTPS 维基站点', async () => {
   const seen = [];
   const result = await searchModelingWeb('细分曲面与 Blender 网格，邮箱 sample@example.invalid', {
     request: async (url, { redirect }) => { seen.push(url); assert.equal(redirect, 'error'); return Response.json({ pages: [] }); },

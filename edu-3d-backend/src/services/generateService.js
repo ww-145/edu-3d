@@ -6,19 +6,7 @@ const tripoClient = require('../models/tripoClient');
 const modelModel = require('../models/modelModel');
 const { parseModelLecture } = require('./courseDocuments');
 const { validateModelAsset } = require('./modelAsset');
-
-// 开发阶段模型文件存储目录（替代 OSS）
-const STORAGE_DIR = path.join(__dirname, '..', '..', 'storage', 'models');
-
-function ensureStorage() {
-  if (!fs.existsSync(STORAGE_DIR)) {
-    fs.mkdirSync(STORAGE_DIR, { recursive: true });
-  }
-}
-
-function genModelId() {
-  return `m_${Date.now().toString(36)}${randomUUID().slice(0, 4)}`;
-}
+const { STORAGE_DIR, ensureStorage, genModelId } = require('./modelStorage');
 
 // 创建生成任务：调用 Tripo 并落一条待生成的模型记录
 async function createTask({ userId, prompt, subject, grade, lectureFile }) {

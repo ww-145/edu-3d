@@ -2,8 +2,10 @@
 // 调用方式：HTTP 直调 DeepSeek /chat/completions 接口，
 // 与项目既有 tripoClient.js 用 fetch 直调外部 API 的模式保持一致。
 const config = require('../config');
+const { Agent } = require('undici');
 
 const DEFAULT_MODEL = config.deepseek.model;
+const directDispatcher = new Agent();
 
 function requireApiKey() {
   const apiKey = config.deepseek.apiKey;
@@ -34,6 +36,7 @@ async function chatComplete({
     const res = await fetch(`${config.deepseek.baseUrl}/chat/completions`, {
       method: 'POST',
       redirect: 'error',
+      ...(config.deepseek.direct && { dispatcher: directDispatcher }),
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${apiKey}`,

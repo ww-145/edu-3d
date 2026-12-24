@@ -50,7 +50,7 @@ function isActive(path) {
 
 <style scoped>
 .navbar {
-  background: #fffefb;
+  background: var(--edu-surface);
   border-bottom: 1px solid var(--edu-line);
   position: sticky;
   top: 0;
@@ -60,7 +60,7 @@ function isActive(path) {
 .navbar-inner {
   max-width: var(--edu-content-width);
   margin: 0 auto;
-  padding: 0 clamp(14px, 3vw, 32px);
+  padding: 0 var(--edu-content-gutter);
   min-height: 64px;
   display: grid;
   grid-template-columns: 1fr auto 1fr;

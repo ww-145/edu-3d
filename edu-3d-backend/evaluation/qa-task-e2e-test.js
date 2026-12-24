@@ -49,13 +49,14 @@ test('课后答疑任务 HTTP 端到端验证', async (t) => withQaFixture(async
     await start(questionFor('非法编号'), 'wrong', 400);
     assert.deepEqual((await call(base)).data, []);
   });
-  await t.test('E03 正常课程问题逐步完成并返回真实引用片段', async () => {
+  await t.test('E03 正常建模问题逐步完成并返回 Agent 讲解', async () => {
     const task = await start(questionFor('正常'));
     assert.equal(task.state, 'queued');
     normal = await until(task.task_id, terminal);
     assert.equal(normal.state, 'succeeded');
-    assert.equal(normal.result.refs[0], 'K4');
-    assert.match(normal.result.sources[0].text, /FDM/);
+    assert.match(normal.result.answer, /挤出熔融丝材/);
+    assert.equal(normal.result.sources, undefined);
+    assert.deepEqual(normal.result.agent.attempts, ['answered']);
     assert.equal(normal.result.calls, 1);
   });
   await t.test('E04 重放相同提交仅保留一个任务，键绑定原题', async () => {
@@ -100,20 +101,20 @@ test('课后答疑任务 HTTP 端到端验证', async (t) => withQaFixture(async
     assert.notEqual(retry.task_id, task.task_id);
     assert.equal((await until(retry.task_id, terminal)).state, 'succeeded');
   });
-  await t.test('E08 资料不足时不生成答案，调用次数为零', async () => {
+  await t.test('E08 域外问题返回范围提示，模型只分类一次', async () => {
     const task = await start('请推荐一部电影');
     const data = await until(task.task_id, terminal);
-    assert.equal(data.result.status, 'no_evidence');
-    assert.equal(data.result.calls, 0);
-    assert.equal(counters.has('请推荐一部电影'), false);
+    assert.equal(data.result.status, 'out_of_scope');
+    assert.equal(data.result.calls, 1);
+    assert.equal(counters.get('请推荐一部电影'), 1);
   });
-  await t.test('E09 模型拒答、虚假引用分别反馈失败', async () => {
-    for (const [label, expected] of [['拒答', 'model_refused'], ['错误引用', 'invalid_refs']]) {
+  await t.test('E09 模型拒答、格式校验失败分别反馈失败', async () => {
+    for (const [label, expected] of [['拒答', 'model_refused'], ['错误格式', 'invalid_output']]) {
       const task = await start(questionFor(label));
       const data = await until(task.task_id, terminal);
       assert.equal(data.state, 'failed');
       assert.equal(data.error, expected);
-      assert.deepEqual(data.result.sources, []);
+      assert.equal(data.result.calls, label === '错误格式' ? 2 : 1);
     }
   });
   await t.test('E10 保存后新请求可恢复，其他账号不可读取或修改', async () => {
@@ -123,7 +124,7 @@ test('课后答疑任务 HTTP 端到端验证', async (t) => withQaFixture(async
     await call(path + '/cancel', { cookie: other, method: 'POST', status: 404 });
     await call(path + '/note', { method: 'PUT', json: { note: '自己的复习笔记' } });
     assert.equal((await read(normal.task_id)).note, '自己的复习笔记');
-    assert.equal((await read(normal.task_id)).result.sources[0].id, 'K4');
+    assert.deepEqual((await read(normal.task_id)).result.agent.attempts, ['answered']);
   });
   await t.test('E11 删除终态记录，过期记录自动清理', async () => {
     await call(`${base}/${normal.task_id}`, { method: 'DELETE' });

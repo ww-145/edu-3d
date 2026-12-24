@@ -1,4 +1,4 @@
-const { pool } = require('./db');
+const { pool } = require('../../../../src/models/db');
 
 async function initModelingKnowledge() {
   await pool.query(`

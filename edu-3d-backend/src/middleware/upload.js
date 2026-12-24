@@ -42,7 +42,8 @@ const uploadModelFile = multer({
 
 const uploadLecture = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 128 * 1024, files: 1, fields: 6, fieldSize: 4096 },
+  // Busboy 在达到限制时就拒绝上传，多留一个字节以允许正好 128 KB 的文件。
+  limits: { fileSize: 128 * 1024 + 1, files: 1, fields: 6, fieldSize: 4096 },
 }).fields([{ name: 'lecture', maxCount: 1 }]);
 
 module.exports = { uploadImage, uploadModelFile, uploadLecture };

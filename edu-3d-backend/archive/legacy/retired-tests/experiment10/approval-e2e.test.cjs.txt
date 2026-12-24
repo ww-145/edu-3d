@@ -4,15 +4,9 @@ const { setTimeout: delay } = require('node:timers/promises');
 const { test } = require('node:test');
 const { withQaFixture } = require('../qa-task-fixture');
 
-test('教师资料确认使用真实 HTTP 路由和隔离 MySQL 库', async (t) => withQaFixture(async ({ url, pool }) => {
+test('历史教师资料确认使用真实 HTTP 路由和隔离 MySQL 库', async (t) => withQaFixture(async ({ url, pool }) => {
   const request = globalThis.fetch;
   let revision = 1;
-  t.mock.method(globalThis, 'fetch', async (input, options) => {
-    const address = new URL(input);
-    if (!address.hostname.endsWith('.wikipedia.org')) return request(input, options);
-    return Response.json({ pages: [{ id: 81, title: '细分曲面', key: '细分曲面',
-      excerpt: `细分曲面通过反复细分网格来逼近期望的平滑表面。实验资料第 ${revision} 版。` }] });
-  });
 
   async function call(path, { cookie, body, expected = 200 } = {}) {
     const reply = await request(url + '/api' + path, {
@@ -33,13 +27,20 @@ test('教师资料确认使用真实 HTTP 路由和隔离 MySQL 库', async (t) 
   const decision = { confirm: true, sourceIds };
   const rows = async () => (await pool.query('SELECT source_id, excerpt, refreshed_at FROM modeling_web_sources'))[0];
 
-  async function search(cookie) {
+  async function createLegacyReview(cookie) {
     const started = await call('/qa/tasks', { cookie, expected: 202,
-      body: { question: '细分曲面是什么？', searchWeb: true, requestKey: randomUUID() } });
+      body: { question: '细分曲面是什么？', requestKey: randomUUID() } });
     const path = '/qa/tasks/' + started.data.task_id;
     for (let index = 0; index < 70; index++) {
       const { data } = await call(path, { cookie });
-      if (data.state === 'succeeded') return { path, data };
+      if (data.state === 'succeeded') {
+        const source = { id: sourceIds[0], title: '细分曲面', text: `细分曲面通过反复细分网格逼近平滑表面。实验资料第 ${revision} 版。`,
+          source: '维基百科', url: 'https://zh.wikipedia.org/wiki/%E7%BB%86%E5%88%86%E6%9B%B2%E9%9D%A2' };
+        const result = { status: 'answered', answer: '细分曲面通过多次细分处理网格。', refs: sourceIds,
+          sources: [source], webSearch: { status: 'review', reviewIds: sourceIds, reviewUntil: Date.now() + 900000 } };
+        await pool.execute('UPDATE qa_tasks SET search_web = 1, result_json = ? WHERE task_id = ?', [JSON.stringify(result), data.task_id]);
+        return { path, data: (await call(path, { cookie })).data };
+      }
       assert.notEqual(data.state, 'failed');
       await delay(30);
     }
@@ -48,7 +49,7 @@ test('教师资料确认使用真实 HTTP 路由和隔离 MySQL 库', async (t) 
 
   let first;
   await t.test('S14 正常联网结果仅待确认，库中 0 条', async () => {
-    first = await search(teacher);
+    first = await createLegacyReview(teacher);
     assert.equal(first.data.result.webSearch.status, 'review');
     assert.deepEqual(first.data.result.webSearch.reviewIds, sourceIds);
     assert.deepEqual(await rows(), []);
@@ -59,7 +60,7 @@ test('教师资料确认使用真实 HTTP 路由和隔离 MySQL 库', async (t) 
     assert.deepEqual(await rows(), []);
   });
   await t.test('S16 学生无写权限，其他教师不可批准不属于自己的任务', async () => {
-    const studentTask = await search(student);
+    const studentTask = await createLegacyReview(student);
     await call(studentTask.path + '/sources', { cookie: student, body: decision, expected: 403 });
     await call(first.path + '/sources', { cookie: other, body: decision, expected: 404 });
     assert.deepEqual(await rows(), []);
@@ -76,7 +77,7 @@ test('教师资料确认使用真实 HTTP 路由和隔离 MySQL 库', async (t) 
   });
   await t.test('S18 新任务确认超时返回 409，旧资料与刷新时间保持原值', async () => {
     revision = 2;
-    const expired = await search(teacher);
+    const expired = await createLegacyReview(teacher);
     assert.match(expired.data.result.sources[0].text, /第 2 版/);
     await pool.execute("UPDATE qa_tasks SET result_json = JSON_SET(result_json, '$.webSearch.reviewUntil', 1) WHERE task_id = ?",
       [expired.data.task_id]);
@@ -85,13 +86,11 @@ test('教师资料确认使用真实 HTTP 路由和隔离 MySQL 库', async (t) 
     assert.deepEqual(await rows(), before);
   });
   await t.test('S19 另一次有效确认更新同一来源，旧任务引用快照仍为原文', async () => {
-    const next = await search(teacher);
+    const next = await createLegacyReview(teacher);
     await call(next.path + '/sources', { cookie: teacher, body: decision });
     const updated = await rows();
     assert.equal(updated.length, 1);
     assert.match(updated[0].excerpt, /第 2 版/);
     assert.match((await call(first.path, { cookie: teacher })).data.result.sources[0].text, /第 1 版/);
   });
-}, { selectAnswer(_question, sources) {
-  return { status: 'answered', answer: '细分曲面通过多次细分处理网格。', refs: [sources[0].id] };
-} }));
+}));

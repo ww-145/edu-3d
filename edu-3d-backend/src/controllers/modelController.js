@@ -2,6 +2,14 @@
 const modelService = require('../services/modelService');
 const { SUBJECTS } = require('../models/modelModel');
 
+function lectureMetadata(lectures) {
+  const primary = lectures[0];
+  return {
+    lecture: primary ? { title: primary.title, filename: primary.filename } : null,
+    lectures: lectures.map(({ id, title, filename }) => ({ id, title, filename })),
+  };
+}
+
 // 获取模型列表
 async function getModels(req, res, next) {
   try {
@@ -39,13 +47,26 @@ async function getModelById(req, res, next) {
     if (!model) {
       return res.status(404).json({ code: 404, message: '模型不存在或无权限操作' });
     }
-    const { lecture, task_id: taskId, ...details } = model;
+    const { lectures, task_id: taskId, ...details } = model;
     const ownsTask = req.user.role === 'teacher' && req.user.user_id === model.user_id;
     res.json({ code: 0, message: 'success', data: {
       ...details,
       ...(ownsTask && { task_id: taskId }),
-      lecture: { title: lecture.title, filename: lecture.filename },
+      ...lectureMetadata(lectures),
     } });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function changeLectures(req, res, next) {
+  const { id: modelId, lectureId } = req.params;
+  const remove = req.method === 'DELETE';
+  try {
+    const lectures = await modelService.changeLectures({
+      modelId, lectureId, userId: req.user.user_id, file: req.files?.lecture?.[0], remove,
+    });
+    res.status(lectureId ? 200 : 201).json({ code: 0, message: '讲义已更新', data: lectureMetadata(lectures) });
   } catch (err) {
     next(err);
   }
@@ -154,4 +175,4 @@ async function auditModel(req, res, next) {
   }
 }
 
-module.exports = { getModels, getModelById, addAnnotation, deleteAnnotation, createModel, uploadModelFile, auditModel };
+module.exports = { getModels, getModelById, changeLectures, addAnnotation, deleteAnnotation, createModel, uploadModelFile, auditModel };

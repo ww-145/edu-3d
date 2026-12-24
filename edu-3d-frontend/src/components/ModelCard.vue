@@ -1,7 +1,7 @@
 <template>
-  <article class="model-card" :class="`tone-${model.subject}`">
+  <article class="model-card" :class="modelColorClass(model.model_id)">
     <RouterLink class="model-link" :to="{ name: 'model-detail', params: { id: model.model_id } }">
-      <div ref="previewArea" class="model-thumb">
+      <div ref="previewArea" class="model-thumb model-preview">
         <img v-if="thumbnail" class="thumbnail-image" :src="thumbnail" :alt="`${model.name}的模型缩略图`" />
         <div v-else class="thumbnail-empty">
           <span class="shape-outline" aria-hidden="true"></span>
@@ -28,7 +28,7 @@
 <script setup>
 import { onMounted, onUnmounted, ref, watch } from 'vue';
 import { getModelById } from '../api/model';
-import { subjectLabel, auditInfo } from '../utils/constants';
+import { subjectLabel, auditInfo, modelColorClass } from '../utils/constants';
 
 const props = defineProps({
   model: { type: Object, required: true },
@@ -88,10 +88,7 @@ watch(() => [canLoad.value, props.model.model_id, props.model.model_path, props.
 
 <style scoped>
 .model-card {
-  --card-paper: #cfe5f6;
-  --card-preview: #eaf4fb;
-  --card-ink: #294d94;
-  --card-tape: #86bddc;
+  --card-preview: var(--model-preview-color);
   position: relative;
   display: grid;
   min-width: 0;
@@ -120,10 +117,6 @@ watch(() => [canLoad.value, props.model.model_id, props.model.model_path, props.
   pointer-events: none;
 }
 .model-card:nth-child(even)::before { transform: rotate(5deg); }
-.tone-physics { --card-paper: #f6e2cb; --card-preview: #fff4e9; --card-ink: #794628; --card-tape: #ebb481; }
-.tone-biology { --card-paper: #d0e9d7; --card-preview: #eef8ef; --card-ink: #275e3a; --card-tape: #96caab; }
-.tone-chemistry { --card-paper: #e9dcf3; --card-preview: #f8f0fa; --card-ink: #664282; --card-tape: #c3addc; }
-.tone-geography { --card-paper: #cce9e5; --card-preview: #edfaf6; --card-ink: #215d5a; --card-tape: #8ccbbb; }
 .model-card:hover, .model-card:focus-within { transform: translateY(-3px); box-shadow: 0 9px 18px #22324733; }
 
 .model-link {
@@ -142,9 +135,6 @@ watch(() => [canLoad.value, props.model.model_id, props.model.model_path, props.
   place-items: center;
   min-height: 0;
   overflow: hidden;
-  background-color: var(--card-preview);
-  background-image: radial-gradient(circle, #22324713 1px, transparent 1px);
-  background-size: 15px 15px;
   border: 1px solid #29364916;
   border-radius: 8px;
 }

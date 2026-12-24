@@ -6,20 +6,7 @@ const annotationModel = require('../models/annotationModel');
 const { randomUUID } = require('crypto');
 const { parseModelLecture } = require('./courseDocuments');
 const { validateModelAsset } = require('./modelAsset');
-
-// 开发阶段模型文件存储目录（与 generateService 一致，由 /models 静态服务对外提供）
-const STORAGE_DIR = path.join(__dirname, '..', '..', 'storage', 'models');
-
-function ensureStorage() {
-  if (!fs.existsSync(STORAGE_DIR)) {
-    fs.mkdirSync(STORAGE_DIR, { recursive: true });
-  }
-}
-
-// 生成模型 ID
-function genModelId() {
-  return `m_${Date.now().toString(36)}${randomUUID().slice(0, 4)}`;
-}
+const { STORAGE_DIR, ensureStorage, genModelId } = require('./modelStorage');
 
 // 列表查询：规整分页参数（page 至少 1，pageSize 上限 100）
 async function getModelList({ subject, keyword, page, pageSize, viewer }) {
@@ -35,13 +22,41 @@ async function getModelList({ subject, keyword, page, pageSize, viewer }) {
   return { ...result, page: pageNum, pageSize: size };
 }
 
-// 详情查询：返回模型 + 标注列表
+function readLectures(value) {
+  const lecture = typeof value === 'string' ? JSON.parse(value) : value;
+  if (Array.isArray(lecture)) return lecture;
+  // 兼容只保存了一份讲义的模型，首次修改时写入讲义列表。
+  return lecture ? [{ ...lecture, id: 'original' }] : [];
+}
+
+// 详情查询：返回模型、讲义和标注
 async function getModelById(modelId, viewer) {
   const model = await modelModel.findById(modelId, viewer);
   if (!model) return null;
   const annotations = await annotationModel.findByModelId(modelId);
-  const lecture = typeof model.lecture === 'string' ? JSON.parse(model.lecture) : model.lecture;
-  return { ...model, lecture, annotations };
+  const { lecture, ...details } = model;
+  return { ...details, lectures: readLectures(lecture), annotations };
+}
+
+function changeLectures({ modelId, userId, lectureId, file, remove = false }) {
+  const uploaded = remove ? null : parseModelLecture(file);
+  return modelModel.updateLectures(modelId, (model) => {
+    if (!model) throw Object.assign(new Error('模型不存在'), { status: 404 });
+    if (model.user_id !== userId) {
+      throw Object.assign(new Error('仅模型创建者可以管理讲义'), { status: 403 });
+    }
+    const lectures = readLectures(model.lecture);
+    if (!lectureId) return [...lectures, { ...uploaded, id: randomUUID() }];
+
+    const index = lectures.findIndex(({ id }) => id === lectureId);
+    if (index === -1) throw Object.assign(new Error('当前模型没有这份讲义'), { status: 404 });
+    if (remove && lectures.length === 1) {
+      throw Object.assign(new Error('模型至少需要保留一份讲义。可以先补充讲义，或直接替换这一份。'), { status: 409 });
+    }
+    return remove
+      ? lectures.filter(({ id }) => id !== lectureId)
+      : lectures.map((lecture, i) => i === index ? { ...uploaded, id: lectureId } : lecture);
+  });
 }
 
 async function getOwnedModel(modelId, userId) {
@@ -147,4 +162,4 @@ async function auditModel({ modelId, userId, action, rejectReason }) {
   return modelModel.updateAuditStatus(modelId, 'rejected', rejectReason.trim());
 }
 
-module.exports = { getModelList, getModelById, addAnnotation, deleteAnnotation, createModel, updateModelFile, auditModel };
+module.exports = { getModelList, getModelById, changeLectures, addAnnotation, deleteAnnotation, createModel, updateModelFile, auditModel };

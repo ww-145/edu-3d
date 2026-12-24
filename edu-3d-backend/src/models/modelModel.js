@@ -66,6 +66,26 @@ async function findById(modelId, viewer) {
   return rows[0] || null;
 }
 
+async function updateLectures(modelId, update) {
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [rows] = await connection.execute(
+      'SELECT user_id, lecture FROM models WHERE model_id = ? AND lecture IS NOT NULL FOR UPDATE',
+      [modelId],
+    );
+    const lectures = update(rows[0]);
+    await connection.execute('UPDATE models SET lecture = ? WHERE model_id = ?', [JSON.stringify(lectures), modelId]);
+    await connection.commit();
+    return lectures;
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
 async function canReadModelFile(modelPath, viewer) {
   const params = [modelPath];
   const visibility = visibilityCondition(viewer, params);
@@ -139,6 +159,7 @@ module.exports = {
   initModelLectures,
   queryList,
   findById,
+  updateLectures,
   canReadModelFile,
   findByTaskId,
   create,

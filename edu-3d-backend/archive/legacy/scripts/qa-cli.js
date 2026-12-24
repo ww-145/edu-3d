@@ -78,6 +78,7 @@ function wrapText(text, maxCols = 120) {
   const idx = log.findIndex((l) => l.startsWith('  system 开头'));
   log.splice(idx, 1, '  system 全文: ' + r.context);
   const file = path.join(__dirname, '..', 'results', 'qa-cli.log');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, log.join('\n') + '\n', 'utf8');
 
   console.log(lines.map((l) => (l.startsWith('[4 回答]') ? `[4 回答] ${wrapText(r.answer)}` : l)).join('\n'));

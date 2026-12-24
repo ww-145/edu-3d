@@ -10,6 +10,7 @@
         ref="formRef"
         :model="form"
         :rules="rules"
+        :validate-on-rule-change="false"
         :disabled="busy"
         label-width="120px"
         @submit.prevent="submit"
@@ -29,12 +30,13 @@
         </el-form-item>
 
         <el-form-item v-else label="模型名称" prop="name">
-          <el-input v-model="form.name" placeholder="如：人体心脏结构" maxlength="100" show-word-limit />
+          <el-input v-model="form.name" :validate-event="false" placeholder="如：人体心脏结构" maxlength="100" show-word-limit />
         </el-form-item>
 
         <el-form-item v-if="isAi" :key="generationMode" :label="isImageMode ? '补充描述（选填）' : '模型描述'" prop="prompt">
           <el-input
             v-model="form.prompt"
+            :validate-event="false"
             type="textarea"
             :rows="4"
             maxlength="200"
@@ -66,7 +68,7 @@
         </el-form-item>
 
         <el-form-item label="学科" prop="subject">
-          <el-select v-model="form.subject" placeholder="请选择学科" class="full-width">
+          <el-select v-model="form.subject" :validate-event="false" placeholder="请选择学科" class="full-width">
             <el-option v-for="subject in SUBJECTS" :key="subject.value" :label="subject.label" :value="subject.value" />
           </el-select>
         </el-form-item>
@@ -82,7 +84,7 @@
         </el-form-item>
 
         <el-form-item>
-          <el-button type="primary" native-type="submit" :loading="submitting">
+          <el-button type="primary" native-type="submit" :loading="submitting" :disabled="isAi && !!waitingTask">
             {{ generating ? '生成中…' : isAi ? '生成模型' : '创建模型' }}
           </el-button>
           <el-button @click="resetForm">重置</el-button>
@@ -91,13 +93,15 @@
 
       <section v-if="generating" class="generation-progress" aria-label="模型生成进度">
         <el-progress :percentage="progress" />
-        <p role="status">{{ progress ? `正在生成模型，进度 ${progress}%` : '任务已提交，等待生成…' }}</p>
+        <p role="status">{{ progressMessage }}</p>
         <el-button text type="primary" @click="cancelWaiting">取消等待</el-button>
+        <el-button v-if="waitingModelId" text @click="openWaitingModel">查看模型详情</el-button>
       </section>
 
-      <section v-if="generationError" class="generation-feedback">
-        <el-alert :title="generationError" type="error" :closable="false" show-icon />
+      <section v-if="generationNotice" class="generation-feedback">
+        <el-alert :title="generationNotice" :type="waitingTask ? 'info' : 'error'" :closable="false" show-icon />
         <el-button v-if="waitingTask" class="resume-button" type="primary" @click="pollTask(waitingTask)">继续查询</el-button>
+        <el-button v-if="waitingModelId" text @click="openWaitingModel">查看模型详情</el-button>
       </section>
     </div>
   </div>
@@ -114,7 +118,9 @@ import { SUBJECTS } from '../utils/constants';
 
 const GRADES = ['初一', '初二', '初三', '高一', '高二', '高三'];
 const POLL_INTERVAL = 3000;
-const POLL_TIMEOUT = 60000;
+const SLOW_POLL_INTERVAL = 7000;
+const POLL_TIMEOUT = 10 * 60 * 1000;
+const POLL_REQUEST_TIMEOUT = 60 * 1000;
 const modelUpload = {
   label: '模型文件', field: 'file', accept: '.glb,.gltf', pattern: /\.(glb|gltf)$/i, maxMb: 30,
   hint: '支持 30 MB 以内的 .glb 或 .gltf 单文件。请将纹理和缓冲区嵌入模型文件。',
@@ -135,8 +141,10 @@ const imageFiles = ref([]);
 const submitting = ref(false);
 const generating = ref(false);
 const progress = ref(0);
-const generationError = ref('');
+const progressMessage = ref('');
+const generationNotice = ref('');
 const waitingTask = ref('');
+const waitingModelId = ref('');
 let pollController;
 let pollTimer;
 let disposed = false;
@@ -155,15 +163,14 @@ const uploadedFiles = computed({
 });
 
 const rules = computed(() => ({
-  name: [{ required: true, whitespace: true, message: '请输入模型名称', trigger: 'blur' }],
-  subject: [{ required: true, message: '请选择学科', trigger: 'change' }],
+  name: [{ required: true, whitespace: true, message: '请输入模型名称' }],
+  subject: [{ required: true, message: '请选择学科' }],
   prompt: isAi.value && generationMode.value === 'text' ? [{
     required: true,
     min: 5,
     max: 200,
     transform: value => value.trim(),
     message: '请输入 5–200 个字符的模型描述',
-    trigger: 'blur',
   }] : [],
 }));
 
@@ -183,8 +190,9 @@ function onUploadExceed() {
 }
 
 function clearFeedback() {
-  generationError.value = '';
+  generationNotice.value = '';
   waitingTask.value = '';
+  waitingModelId.value = '';
   formRef.value?.clearValidate();
 }
 
@@ -212,51 +220,75 @@ function stopPolling() {
 
 function cancelWaiting() {
   stopPolling();
-  ElMessage.info('已停止等待，可在模型库查看待完成的任务');
+  generationNotice.value = '已暂停查询。生成任务仍在后台运行，稍后可以继续查询。';
 }
 
-function pollTask(taskId) {
+function openWaitingModel() {
+  router.push({ name: 'model-detail', params: { id: waitingModelId.value } });
+}
+
+function pollTask(taskId, { starting = false } = {}) {
+  stopPolling();
   const controller = new AbortController();
   pollController = controller;
-  const deadline = Date.now() + POLL_TIMEOUT;
+  const startedAt = Date.now();
+  const deadline = startedAt + POLL_TIMEOUT;
   waitingTask.value = taskId;
   generating.value = true;
-  progress.value = 0;
-  generationError.value = '';
+  if (starting) progress.value = 0;
+  progressMessage.value = starting ? '任务已提交，等待生成…' : '正在查询生成进度…';
+  generationNotice.value = '';
+
+  function schedule(delay) {
+    pollTimer = setTimeout(poll, Math.max(0, Math.min(delay, deadline - Date.now())));
+  }
+
   const poll = async () => {
     try {
       const remaining = deadline - Date.now();
       if (remaining <= 0) {
         stopPolling();
-        generationError.value = '模型仍在生成，可继续查询或在模型库查看';
+        generationNotice.value = '自动查询已暂停。可以继续查询同一个任务，或稍后在模型详情页查看。';
         return;
       }
-      const { data } = await getGenerateTask(taskId, { signal: controller.signal, timeout: remaining, silent: true });
+      const { data } = await getGenerateTask(taskId, {
+        signal: controller.signal, timeout: Math.min(POLL_REQUEST_TIMEOUT, remaining), silent: true,
+      });
       if (controller.signal.aborted) return;
       if (data.status === 'success') {
         stopPolling();
         waitingTask.value = '';
+        waitingModelId.value = '';
         ElMessage.success('模型生成成功');
         router.push({ name: 'model-detail', params: { id: data.model_id } });
       } else if (['failed', 'cancelled'].includes(data.status)) {
         stopPolling();
         waitingTask.value = '';
-        generationError.value = data.error_message || '模型生成失败，请重新提交';
+        generationNotice.value = data.error_message || (data.status === 'cancelled' ? '生成任务已取消。' : '生成任务失败，可以重新提交。');
       } else {
-        progress.value = data.progress || 0;
-        pollTimer = setTimeout(poll, POLL_INTERVAL);
+        progress.value = Math.max(progress.value, Number(data.progress) || 0);
+        progressMessage.value = data.status === 'queued' ? '正在排队，生成开始后会自动更新进度。'
+          : `正在生成模型，进度 ${progress.value}%。`;
+        schedule(Date.now() - startedAt < 60000 ? POLL_INTERVAL : SLOW_POLL_INTERVAL);
       }
-    } catch {
+    } catch (error) {
       if (controller.signal.aborted) return;
+      const status = error.response?.status;
+      if (!status || status === 429 || status >= 500) {
+        progressMessage.value = '暂时无法查询进度，正在自动重试…';
+        schedule(SLOW_POLL_INTERVAL);
+        return;
+      }
       stopPolling();
-      generationError.value = '暂时无法获取生成进度，可以继续查询';
+      if (status === 404) waitingTask.value = '';
+      generationNotice.value = error.response?.data?.message || '无法查询生成进度，请稍后再试。';
     }
   };
-  pollTimer = setTimeout(poll, POLL_INTERVAL);
+  schedule(starting ? POLL_INTERVAL : 0);
 }
 
 async function submit() {
-  if (!formRef.value || busy.value) return;
+  if (!formRef.value || busy.value || (isAi.value && waitingTask.value)) return;
   submitting.value = true;
   try {
     if (!await formRef.value.validate().catch(() => false) || disposed) return;
@@ -282,8 +314,10 @@ async function submit() {
       const create = isImageMode.value ? createImageTo3d : createTextTo3d;
       const { data: task } = await create(data);
       if (disposed) return;
-      if (task?.task_id) pollTask(task.task_id);
-      else generationError.value = '创建生成任务失败，请重新提交';
+      if (task?.task_id) {
+        waitingModelId.value = task.model_id || '';
+        pollTask(task.task_id, { starting: true });
+      } else generationNotice.value = '创建生成任务失败，请重新提交。';
       return;
     }
 

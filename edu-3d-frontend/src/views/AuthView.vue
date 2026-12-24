@@ -106,7 +106,7 @@ async function submit() {
   justify-content: center;
   gap: 18px;
   color: var(--edu-ink);
-  background: linear-gradient(145deg, #f5f1e6, #e5effb 75%, #e3f3ed);
+  background: linear-gradient(145deg, #fcfaf4, var(--edu-tint-blue) 75%, var(--edu-tint-mint));
 }
 .auth-logo {
   display: block;

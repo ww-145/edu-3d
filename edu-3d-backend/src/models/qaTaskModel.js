@@ -1,10 +1,9 @@
 const { pool } = require('./db');
-const { isWebSource, saveSources } = require('./modelingKnowledge');
 
 const RETENTION_DAYS = 7;
 const STALE_MINUTES = 3;
 const activeStates = "('queued', 'running')";
-const columns = 'task_id, request_key, question, search_web, state, result_json, note, error, created_at, updated_at, note_saved_at';
+const columns = 'task_id, request_key, question, state, result_json, note, error, created_at, updated_at, note_saved_at';
 
 async function initQaTasks() {
   await pool.query(`
@@ -13,7 +12,6 @@ async function initQaTasks() {
       user_id VARCHAR(32) NOT NULL,
       request_key CHAR(36) NOT NULL,
       question VARCHAR(200) NOT NULL,
-      search_web TINYINT(1) NOT NULL DEFAULT 0,
       state ENUM('queued','running','succeeded','failed','cancelled') NOT NULL,
       result_json JSON NULL,
       note TEXT NULL,
@@ -26,14 +24,6 @@ async function initQaTasks() {
       KEY idx_qa_cleanup (updated_at)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
   `);
-  const [searchColumns] = await pool.query("SHOW COLUMNS FROM qa_tasks LIKE 'search_web'");
-  if (!searchColumns.length) {
-    try {
-      await pool.query('ALTER TABLE qa_tasks ADD COLUMN search_web TINYINT(1) NOT NULL DEFAULT 0');
-    } catch (error) {
-      if (error.code !== 'ER_DUP_FIELDNAME') throw error;
-    }
-  }
 }
 
 function decode(row) {
@@ -49,11 +39,11 @@ async function findByKey(userId, key) {
   return decode(row);
 }
 
-async function create(id, userId, key, question, searchWeb = false) {
+async function create(id, userId, key, question) {
   try {
     await pool.execute(
-      "INSERT INTO qa_tasks (task_id,user_id,request_key,question,search_web,state) VALUES (?,?,?,?,?,'queued')",
-      [id, userId, key, question, searchWeb ? 1 : 0]
+      "INSERT INTO qa_tasks (task_id,user_id,request_key,question,state) VALUES (?,?,?,?,'queued')",
+      [id, userId, key, question]
     );
     return { task: await findByKey(userId, key), created: true };
   } catch (err) {
@@ -73,50 +63,10 @@ async function get(id, userId) {
 
 async function list(userId) {
   const [rows] = await pool.execute(
-    `SELECT task_id, question, search_web, state, created_at, updated_at, note_saved_at FROM qa_tasks
+    `SELECT task_id, question, state, created_at, updated_at, note_saved_at FROM qa_tasks
      WHERE user_id = ? ORDER BY created_at DESC, task_id DESC LIMIT 20`, [userId]
   );
   return rows;
-}
-
-async function approveSources(id, userId, sourceIds) {
-  const connection = await pool.getConnection();
-  try {
-    await connection.beginTransaction();
-    const [[row]] = await connection.execute(
-      `SELECT ${columns} FROM qa_tasks WHERE task_id = ? AND user_id = ? FOR UPDATE`, [id, userId]
-    );
-    const task = decode(row);
-    if (!task) throw Object.assign(new Error('找不到这条答疑任务'), { status: 404 });
-    const review = task.result?.webSearch;
-    const expected = review?.reviewIds;
-    if (task.state !== 'succeeded' || !task.search_web || !Array.isArray(expected) || expected.length !== sourceIds.length
-      || !sourceIds.every(sourceId => expected.includes(sourceId))) {
-      throw Object.assign(new Error('资料与本次待确认的引用不一致'), { status: 409 });
-    }
-    if (review.status === 'saved') {
-      await connection.commit();
-      return { task, written: false };
-    }
-    if (review.status !== 'review' || !Number.isFinite(review.reviewUntil) || Date.now() >= review.reviewUntil) {
-      throw Object.assign(new Error('资料确认已过期，请重新发起联网答疑'), { status: 409 });
-    }
-    const sources = task.result.sources.filter(source => sourceIds.includes(source.id) && isWebSource(source));
-    if (sources.length !== sourceIds.length) {
-      throw Object.assign(new Error('存在无效的资料引用，请重新发起联网答疑'), { status: 409 });
-    }
-    await saveSources(sources, connection);
-    const result = { ...task.result, webSearch: { ...review, status: 'saved', saved: sources.length } };
-    await connection.execute('UPDATE qa_tasks SET result_json = ? WHERE task_id = ? AND user_id = ?',
-      [JSON.stringify(result), id, userId]);
-    await connection.commit();
-    return { task: { ...task, result }, written: true };
-  } catch (error) {
-    await connection.rollback();
-    throw error;
-  } finally {
-    connection.release();
-  }
 }
 
 async function claim(id, userId) {
@@ -173,4 +123,4 @@ async function cleanup() {
   `);
 }
 
-module.exports = { initQaTasks, create, get, list, approveSources, claim, finish, cancel, saveNote, remove, recoverStale, cleanup };
+module.exports = { initQaTasks, create, get, list, claim, finish, cancel, saveNote, remove, recoverStale, cleanup };

@@ -20,13 +20,12 @@ module.exports = {
   tripo: {
     baseUrl: process.env.TRIPO_BASE_URL || 'https://openapi.tripo3d.com/v3',
     apiKey: process.env.TRIPO_API_KEY || '',
-    // 生成任务轮询超时（毫秒），对应 NFR-04 的 60 秒上限
-    pollTimeoutMs: parseInt(process.env.TRIPO_POLL_TIMEOUT || '60000', 10),
   },
   deepseek: {
     baseUrl: process.env.DEEPSEEK_BASE_URL || 'https://api.deepseek.com',
     apiKey: process.env.DEEPSEEK_API_KEY || '',
-    model: process.env.DEEPSEEK_MODEL || 'deepseek-chat',
+    model: process.env.DEEPSEEK_MODEL || 'deepseek-flash',
+    direct: process.env.DEEPSEEK_DIRECT !== 'false',
     // 单次对话调用超时（毫秒）
     timeoutMs: parseInt(process.env.DEEPSEEK_TIMEOUT || '120000', 10),
   },

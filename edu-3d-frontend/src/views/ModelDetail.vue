@@ -14,23 +14,8 @@
       <p v-if="loading" class="detail-status" role="status">正在加载模型详情…</p>
       <div class="detail-body" :aria-busy="loading" :inert="loading || undefined">
         <div class="viewer-column">
-          <div class="viewer-toolbar">
-            <h2>模型预览</h2>
-            <button ref="knowledgeButton" class="knowledge-trigger" type="button"
-              aria-controls="model-knowledge-panel" :aria-expanded="explanationOpen" @click="toggleExplanation">
-              <span>知识讲解</span><span class="knowledge-arrow" aria-hidden="true">↗</span>
-            </button>
-            <section v-if="explanationOpen && !loading" id="model-knowledge-panel" class="knowledge-panel"
-              aria-labelledby="model-knowledge-title" @keydown.esc.stop="toggleExplanation">
-              <header>
-                <h2 id="model-knowledge-title">模型知识讲解</h2>
-                <button ref="closeKnowledgeButton" class="knowledge-close" type="button" aria-label="关闭知识讲解" @click="toggleExplanation">×</button>
-              </header>
-              <ModelExplanation :key="`${model.model_id}:${activeAnnotation?.anno_id || ''}`"
-                :model-id="model.model_id" :lecture-name="model.lecture.filename" :annotation="activeAnnotation" />
-            </section>
-          </div>
-          <div class="viewer-panel">
+          <h2 class="viewer-title">模型预览</h2>
+          <div class="viewer-panel model-preview" :class="modelColorClass(model.model_id)">
             <ModelViewer
               v-if="viewerPath" :key="model.model_id"
               :model-path="viewerPath"
@@ -40,23 +25,26 @@
             />
             <el-empty v-else description="模型文件尚未就绪" />
           </div>
-          <div v-if="canManage" class="model-file-actions">
-            <el-upload
-              :auto-upload="false"
-              :show-file-list="false"
-              :disabled="uploading"
-              accept=".glb,.gltf"
-              :on-change="onFileChange"
-            >
-              <el-button type="primary" size="small" :loading="uploading">
-                {{ model.model_path ? '切换模型' : '添加模型' }}
-              </el-button>
-            </el-upload>
-            <el-button v-if="model.task_id && !model.model_path" size="small" :loading="checkingTask" @click="checkGeneration">
-              查询生成进度
+        </div>
+        <div v-if="canManage" class="model-file-actions">
+          <el-upload
+            :auto-upload="false"
+            :show-file-list="false"
+            :disabled="uploading"
+            accept=".glb,.gltf"
+            :on-change="onFileChange"
+          >
+            <el-button type="primary" size="small" :loading="uploading">
+              {{ model.model_path ? '切换模型' : '添加模型' }}
             </el-button>
-            <span v-if="model.model_path" class="file-tip">已绑定知识讲义，请选用与讲义内容一致的模型文件。</span>
-          </div>
+          </el-upload>
+          <el-button size="small" type="primary" plain @click="lectureManagerOpen = true">管理讲义</el-button>
+          <el-button v-if="model.task_id && !model.model_path" size="small" :loading="checkingTask" @click="checkGeneration">
+            查询生成进度
+          </el-button>
+          <span v-if="model.model_path" class="file-tip">已绑定知识讲义，请选用与讲义内容一致的模型文件。</span>
+          <ModelLectureManager :key="model.model_id" v-model="lectureManagerOpen"
+            :model-id="model.model_id" :lectures="lectures" @updated="onLecturesUpdated" />
         </div>
 
         <aside class="detail-sidebar" aria-label="模型资料">
@@ -72,7 +60,11 @@
               <el-descriptions-item label="学科">{{ subjectLabel(model.subject) }}</el-descriptions-item>
               <el-descriptions-item label="年级">{{ model.grade || '—' }}</el-descriptions-item>
               <el-descriptions-item label="描述">{{ model.prompt_text || '—' }}</el-descriptions-item>
-              <el-descriptions-item label="知识讲义">{{ model.lecture.filename }}</el-descriptions-item>
+              <el-descriptions-item label="知识讲义">
+                <ul class="lecture-names">
+                  <li v-for="lecture in lectures" :key="lecture.id">{{ lecture.filename }}</li>
+                </ul>
+              </el-descriptions-item>
               <el-descriptions-item label="创建时间">{{ formatTime(model.created_at) }}</el-descriptions-item>
             </el-descriptions>
 
@@ -126,6 +118,21 @@
             </ul>
           </section>
         </aside>
+        <div class="knowledge-dock">
+          <button ref="knowledgeButton" class="knowledge-trigger" type="button"
+            aria-controls="model-knowledge-panel" :aria-expanded="explanationOpen" @click="toggleExplanation">
+            <span>知识讲解</span><span class="knowledge-arrow" aria-hidden="true">↗</span>
+          </button>
+          <section v-if="explanationOpen && !loading" id="model-knowledge-panel" class="knowledge-panel"
+            aria-labelledby="model-knowledge-title" @keydown.esc.stop="toggleExplanation">
+            <header>
+              <h2 id="model-knowledge-title">模型知识讲解</h2>
+              <button ref="closeKnowledgeButton" class="knowledge-close" type="button" aria-label="关闭知识讲解" @click="toggleExplanation">×</button>
+            </header>
+            <ModelExplanation :key="`${model.model_id}:${activeAnnotation?.anno_id || ''}:${lectureRevision}`"
+              :model-id="model.model_id" :model-name="model.name" :lectures="lectures" :annotation="activeAnnotation" />
+          </section>
+        </div>
       </div>
     </template>
   </div>
@@ -137,9 +144,10 @@ import { useRoute, useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { getModelById, auditModel, uploadModelFile, addModelAnnotation, deleteModelAnnotation } from '../api/model';
 import { getGenerateTask } from '../api/generate';
-import { subjectLabel, auditInfo } from '../utils/constants';
+import { subjectLabel, auditInfo, modelColorClass } from '../utils/constants';
 import ModelViewer from '../components/ModelViewer.vue';
 import ModelExplanation from '../components/ModelExplanation.vue';
+import ModelLectureManager from '../components/ModelLectureManager.vue';
 import { useUserStore } from '../stores/user';
 
 const route = useRoute();
@@ -158,10 +166,14 @@ const deletingAnnotation = ref('');
 const uploading = ref(false);
 const checkingTask = ref(false);
 const explanationOpen = ref(false);
+const lectureManagerOpen = ref(false);
+const lectureRevision = ref(0);
 const knowledgeButton = ref(null);
 const closeKnowledgeButton = ref(null);
 const fileRevision = ref('');
 const canManage = computed(() => user.isTeacher && model.value?.user_id === user.user?.user_id);
+const lectures = computed(() => model.value?.lectures
+  ?? (model.value?.lecture ? [{ ...model.value.lecture, id: 'original' }] : []));
 const viewerPath = computed(() => {
   const path = model.value?.model_path || '';
   return path && fileRevision.value ? `${path}?v=${fileRevision.value}` : path;
@@ -184,6 +196,7 @@ async function load() {
   if (model.value?.model_id !== id) {
     explanationOpen.value = false;
     annotationFormOpen.value = false;
+    lectureManagerOpen.value = false;
   }
   loading.value = true;
   try {
@@ -203,6 +216,12 @@ async function load() {
   } finally {
     if (version === requestVersion) loading.value = false;
   }
+}
+
+function onLecturesUpdated(id, data) {
+  if (route.params.id !== id || model.value?.model_id !== id) return;
+  model.value = { ...model.value, ...data };
+  lectureRevision.value++;
 }
 
 function onAnnotationClick(anno) {
@@ -369,21 +388,22 @@ onBeforeUnmount(() => { requestVersion++; });
   padding: 8px 0;
 }
 
-.viewer-toolbar {
+.viewer-title {
+  margin-bottom: 12px;
+  font-size: 17px;
+}
+.knowledge-dock {
+  grid-area: knowledge;
   position: relative;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 18px;
-  margin-bottom: 12px;
+  justify-content: flex-end;
 }
-.viewer-toolbar > h2 { font-size: 17px; }
 .knowledge-trigger {
   position: relative;
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  padding: 7px 11px;
+  padding: 8px 12px;
   font: inherit;
   font-size: 14px;
   font-weight: 700;
@@ -409,11 +429,11 @@ onBeforeUnmount(() => { requestVersion++; });
 .knowledge-arrow { display: grid; place-items: center; width: 23px; height: 23px; border-radius: 50%; background: #f6fffa; }
 .knowledge-panel {
   position: absolute;
-  z-index: 5;
-  left: 0;
-  top: calc(100% + 8px);
-  width: min(420px, 100%);
-  max-height: min(65dvh, 520px);
+  z-index: 10;
+  right: 0;
+  bottom: calc(100% + 12px);
+  width: 100%;
+  max-height: 66dvh;
   overflow: auto;
   overscroll-behavior: contain;
   padding: 18px;
@@ -434,9 +454,11 @@ onBeforeUnmount(() => { requestVersion++; });
 .detail-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
-  grid-template-areas: 'viewer sidebar';
+  grid-template-areas:
+    'viewer sidebar'
+    'file-actions knowledge';
   align-items: start;
-  gap: 20px;
+  column-gap: 20px;
 }
 
 .viewer-column {
@@ -448,17 +470,25 @@ onBeforeUnmount(() => { requestVersion++; });
 
 .viewer-panel {
   height: 560px;
+  border-radius: 8px;
 }
 
 .annotation-form { margin-bottom: 12px; padding: 12px; border-radius: 8px; background: #f3f5f9; }
 .annotation-form-actions { display: flex; justify-content: flex-end; }
 
 .model-file-actions {
+  grid-area: file-actions;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
+}
+.model-file-actions, .knowledge-dock {
+  align-self: center;
   margin-top: 12px;
 }
+.model-file-actions .el-button + .el-button { margin-left: 0; }
+.lecture-names { margin: 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
 
 .file-tip {
   color: #909399;
@@ -468,9 +498,10 @@ onBeforeUnmount(() => { requestVersion++; });
 @media (max-width: 900px) {
   .detail-body {
     grid-template-columns: 1fr;
-    grid-template-areas: 'viewer' 'sidebar';
+    grid-template-areas: 'viewer' 'file-actions' 'sidebar' 'knowledge';
   }
 
+  .detail-sidebar { margin-top: 20px; }
   .viewer-panel { height: 420px; }
 }
 

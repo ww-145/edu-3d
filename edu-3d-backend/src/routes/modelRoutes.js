@@ -4,7 +4,7 @@ const modelController = require('../controllers/modelController');
 const qaController = require('../controllers/qaController');
 const { validateCreateModel } = require('../middleware/validator');
 const validateAudit = require('../middleware/validateAudit');
-const { uploadModelFile } = require('../middleware/upload');
+const { uploadModelFile, uploadLecture } = require('../middleware/upload');
 const { requireTeacher } = require('../middleware/auth');
 const { limitQa } = require('../middleware/qaRateLimit');
 
@@ -12,6 +12,9 @@ const router = express.Router();
 
 router.get('/models', modelController.getModels);
 router.get('/models/:id', modelController.getModelById);
+router.post('/models/:id/lectures', requireTeacher, uploadLecture, modelController.changeLectures);
+router.put('/models/:id/lectures/:lectureId', requireTeacher, uploadLecture, modelController.changeLectures);
+router.delete('/models/:id/lectures/:lectureId', requireTeacher, modelController.changeLectures);
 router.post('/models/:id/annotations', requireTeacher, modelController.addAnnotation);
 router.delete('/models/:id/annotations/:annotationId', requireTeacher, modelController.deleteAnnotation);
 router.post('/models/:id/explanation', limitQa, qaController.explain);
