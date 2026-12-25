@@ -7,6 +7,14 @@
 
 ## 本地运行
 
+### Windows 一键启动
+
+安装 Node.js、npm 和 MySQL 后，双击仓库根目录的 `一键启动.cmd`。首次运行时，启动程序会根据 `.env.example` 创建本地配置，提示填写数据库及所需的 AI 服务信息，随后安装缺少的前后端依赖。
+
+MySQL 服务正常运行后，启动程序可初始化新建或空数据库，也可以直接使用已有项目数据库。前后端启动成功后会自动打开注册页。关闭相应的服务终端可停止项目。
+
+### 手动启动
+
 准备 Node.js 20.19+ 的 20 系列或 22.12+、npm 和 MySQL。在 PowerShell 中从仓库根目录执行以下命令，填写生成的 `.env` 中的数据库配置。
 
 ```powershell
@@ -31,7 +39,7 @@ npm run dev
 
 后端默认监听 3000。若该端口被系统保留或已占用，可把后端 `.env` 的 `PORT` 改为可用端口。前端会在启动时读取该配置，用于代理 API 和模型文件请求。
 
-打开 [本地注册页](http://localhost:5173/register)。学生可以直接注册。教师注册需要本地 `TEACHER_SIGNUP_CODE`。文字和图片生成使用 `TRIPO_API_KEY`。讲解选择 DeepSeek 时需要 `DEEPSEEK_API_KEY`。
+打开 [本地注册页](http://localhost:5173/register)。学生可以直接注册。教师注册使用本地 `TEACHER_SIGNUP_CODE`，演示值为 `123456`。文字和图片生成使用 `TRIPO_API_KEY`。讲解选择 DeepSeek 时需要 `DEEPSEEK_API_KEY`。
 
 教师可以上传 30 MB 以内的自包含 GLB 或 glTF 文件，也可以使用 AI 生成模型。两个入口均须同时上传 UTF-8 的 Markdown 或纯文本讲义，单文件最大 128 KB。模型文件就绪后，教师可以批准发布。
 

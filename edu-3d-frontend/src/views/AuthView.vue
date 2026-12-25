@@ -24,7 +24,8 @@
         </fieldset>
         <label v-if="registering && role === 'teacher'">
           教师邀请码
-          <input v-model="teacherCode" type="password" autocomplete="off" required />
+          <input v-model="teacherCode" type="password" autocomplete="off" aria-describedby="teacher-code-hint" required />
+          <small id="teacher-code-hint" class="auth-hint">本地演示邀请码：123456</small>
         </label>
         <p v-if="errorMessage" role="alert" class="auth-error">{{ errorMessage }}</p>
         <el-button type="primary" native-type="submit" :loading="submitting" :disabled="submitting">
@@ -133,6 +134,7 @@ async function submit() {
 .auth-form fieldset { border: 0; }
 .auth-form fieldset label { display: inline-flex; align-items: center; gap: 5px; margin: 8px 18px 0 0; }
 .auth-form button { min-height: 43px; }
+.auth-hint { color: var(--edu-muted); font-size: 13px; font-weight: 400; line-height: 1.5; }
 .auth-error { color: #a42635; }
 .auth-switch { margin-top: 20px; }
 .auth-switch a { color: #3349b7; font-weight: 600; }
